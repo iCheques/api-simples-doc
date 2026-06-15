@@ -232,7 +232,7 @@ fetch("https://irql.credithub.com.br/simples/SUA_CHAVE_DE_API/12345678000199", {
 - `ccf`: Informações sobre Cheques sem Fundo (CCF).
 - `rfb`: Informações adicionais da Receita Federal.
 - `protestos`: Registro de protestos.
-- `processos`: Registro de processos judiciais. Veja [API-Processos-Juridicos.md](API-Processos-Juridicos.md).
+- `processos`: Processos judiciais no **formato JUSBR** — envelope `{ total, content: [...] }` (mesmo retorno de `JUSBR.DOCUMENTO`). O contador `pdpj` traz a quantidade. Veja [API-Processos-Juridicos.md](API-Processos-Juridicos.md).
 - `veiculos`: Veja documentação nas seções abaixo (se solicitado via parâmetro `veiculos`).
 - `pefin|refin`: Veja documentação nas seções **PEFIN/REFIN Serasa** e **PEFIN/REFIN Boa Vista** (se solicitado via parâmetro `pefin|refin`).
 - `completed`: Indica que todas as consultas foram concluídas
