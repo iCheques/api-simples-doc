@@ -1,33 +1,25 @@
 openapi: 3.1.0
 info:
   title: CreditHub · Consulta Simples
-  version: 2.0.0
-  description: Consulta de CPF ou CNPJ. A chave de API é obrigatória e deve permanecer no servidor da sua integração.
-    Confira as permissões e os preços no seu plano antes de fazer a requisição.
+  version: 3.0.0
+  description: Consulte um CPF ou CNPJ por HTTPS. Configure sua chave de API como token Bearer no servidor da sua integração.
+    Confira as permissões e os preços do seu plano antes de enviar a requisição.
 servers:
 - url: https://irql.credithub.com.br
 paths:
-  /simples/{SUA_API_KEY}/{CNPJ_OU_CPF_A_SER_PESQUISADO}:
+  /{documento}:
     get:
       operationId: consultarDocumentoSimples
       summary: Consultar CPF ou CNPJ
-      description: Informe a chave e o documento numérico no caminho da requisição HTTPS. Use apenas no servidor e oculte
-        o caminho em logs. A consulta e os adicionais podem gerar consumo. Evite repetições automáticas. Com async=true,
-        a resposta inicial pode ser parcial. Use callback para receber atualizações e confira completed e a disponibilidade
-        dos campos.
+      description: 'Envie Authorization: Bearer {SUA_CHAVE} no cabeçalho e somente os dígitos do CPF ou CNPJ no caminho.
+        Preserve os zeros à esquerda. A consulta e os adicionais podem gerar cobrança. Evite repetições automáticas.
+        Com async=true, a resposta inicial pode ser parcial. Use callback para receber atualizações e confira completed
+        e os avisos de cada fonte.'
       parameters:
-      - name: SUA_API_KEY
+      - name: documento
         in: path
         required: true
-        description: Chave obrigatória nesta rota. Oculte o caminho nos registros de acesso.
-        schema:
-          type: string
-          minLength: 1
-          format: password
-      - name: CNPJ_OU_CPF_A_SER_PESQUISADO
-        in: path
-        required: true
-        description: CPF ou CNPJ numérico sem pontuação.
+        description: CPF de 11 dígitos ou CNPJ numérico de 14 dígitos, sem pontuação. Preserve os zeros à esquerda.
         schema:
           $ref: '#/components/schemas/Documento'
       - name: async
@@ -95,7 +87,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsultaSimples'
         '400':
-          description: Confira os parâmetros e o documento informado.
+          description: Documento, corpo ou parâmetros inválidos. Cada parâmetro é aceito uma única vez.
           content:
             text/xml:
               schema:
@@ -105,8 +97,16 @@ paths:
               schema:
                 type: string
                 description: Mensagem de erro em XML.
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
         '401':
-          description: Credencial ausente ou inválida.
+          description: Envie uma chave de API válida no cabeçalho Authorization com o esquema Bearer.
           content:
             text/xml:
               schema:
@@ -116,6 +116,19 @@ paths:
               schema:
                 type: string
                 description: Mensagem de erro em XML.
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+          headers:
+            WWW-Authenticate:
+              description: Desafio Bearer quando falta o cabeçalho ou o formato é inválido.
+              schema:
+                type: string
         '402':
           description: Confira a disponibilidade de saldo ou franquia.
           content:
@@ -138,6 +151,28 @@ paths:
               schema:
                 type: string
                 description: Mensagem de erro em XML.
+        '405':
+          description: Método não permitido. Envie a consulta usando GET.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+        '415':
+          description: A consulta não aceita formulários multipart.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
         '422':
           description: Confira os dados enviados.
           content:
@@ -194,6 +229,8 @@ paths:
                 type: string
                 description: Mensagem de erro em XML.
       x-openai-isConsequential: true
+      security:
+      - bearerAuth: []
 components:
   schemas:
     ConsultaSimples:
@@ -829,3 +866,8 @@ components:
           items:
             $ref: '#/components/schemas/PecaProcessual'
       description: Os campos variam conforme a fonte e o nível de detalhe da consulta.
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API Key

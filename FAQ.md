@@ -2,17 +2,30 @@
 
 [Guia de integração](./README.md) · [Especificação YAML](./swagger.yaml) · [OpenAPI em JSON](https://docs.credithub.com.br/openapi.json)
 
-## Qual endereço devo usar?
+## Como autenticar uma consulta?
 
-Faça uma requisição HTTPS a partir do seu servidor.
+Na versão `3.0.0`, faça uma requisição HTTPS a partir do seu servidor. Envie a chave no cabeçalho `Authorization`.
 
 ```http
-GET /simples/{SUA_API_KEY}/{CNPJ_OU_CPF_A_SER_PESQUISADO}?async=true HTTP/1.1
+GET /{documento}?async=true HTTP/1.1
 Host: irql.credithub.com.br
+Authorization: Bearer <CHAVE_DA_CONTA>
 Accept: application/json
 ```
 
-Envie 11 dígitos para CPF ou 14 para CNPJ numérico, sem máscara. A chave e o documento ficam na URL. Não exponha a chamada no navegador, em mensagens de suporte ou nos registros de acesso.
+Use um espaço entre `Bearer` e a chave. Se a ferramenta de integração incluir o prefixo automaticamente, informe apenas a chave no campo de autenticação. Mantenha a credencial no servidor e oculte o cabeçalho, o documento e os dados pessoais dos registros de acesso.
+
+## Como informar um documento que começa com zero?
+
+Substitua `{documento}` por uma sequência de 11 dígitos para CPF ou 14 para CNPJ numérico, sem pontuação e sem espaços. Guarde o documento como texto desde a entrada, inclusive ao importar planilhas. Uma conversão para número pode remover os zeros à esquerda. Se a quantidade de dígitos estiver incorreta, confira o documento original antes de consultar.
+
+## O que devo conferir se receber HTTP 400?
+
+Confira a quantidade de dígitos do documento e envie a requisição sem corpo. Use somente os parâmetros opcionais descritos na [especificação](./swagger.yaml). Cada nome pode aparecer no máximo uma vez. Se o endereço de notificação tiver parâmetros próprios, codifique a URL completa para que ela chegue como um único valor de `callback`.
+
+## O que devo conferir se receber HTTP 401?
+
+A falta do cabeçalho de autorização ou um formato Bearer inválido gera HTTP 401 em JSON. Confirme se a chave está ativa e se a aplicação enviou o cabeçalho de autorização uma única vez, com o prefixo correto. Verifique se o proxy preserva o cabeçalho. Evite registrar a chave ou enviar a requisição completa ao suporte.
 
 ## Por que a primeira resposta demora mesmo com async=true?
 
@@ -20,7 +33,7 @@ A primeira tentativa de obter protestos ocorre durante a requisição. Com `asyn
 
 ## Como receber os dados que faltam?
 
-Informe `callback` com uma URL HTTPS pública sob controle da sua organização. Seu receptor deve aceitar notificações por POST com JSON. Use a codificação de parâmetros da biblioteca HTTP para preservar o endereço completo.
+Informe `callback` com uma URL HTTPS pública sob controle da sua organização. Seu receptor deve aceitar notificações em JSON. Use a codificação de parâmetros da biblioteca HTTP para preservar o endereço completo.
 
 ## Posso alterar o destino das notificações?
 
@@ -36,7 +49,7 @@ A quantidade varia. Atualizações podem chegar em paralelo, repetidas ou fora d
 
 ## Posso repetir a chamada?
 
-A mesma consulta pode reaproveitar dados da conta para aquele documento no mesmo dia. Uma nova requisição não garante dados mais recentes nem gratuidade. Prefira as notificações para acompanhar o progresso. Se precisar repetir, limite o número de tentativas e aumente o intervalo entre elas.
+A mesma consulta pode reaproveitar dados da conta para aquele documento no mesmo dia. Uma nova requisição não garante dados mais recentes nem gratuidade. Prefira as notificações para acompanhar o progresso e evite que caches ou pré-carregamentos repitam a consulta. Se precisar repetir, limite o número de tentativas e aumente o intervalo entre elas.
 
 ## O que fazer se a resposta não for JSON?
 
