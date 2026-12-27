@@ -1,115 +1,2510 @@
-openapi: 3.0.1
+# Exportação da versão 1.0.0 de https://docs.credithub.com.br/v/1.0.0/simples.json
+openapi: 3.1.0
 info:
-  title: API de Consulta Simples JSON PJ/PF CreditHub
-  description: A API de Consulta de CNPJ/CPF CreditHub permite obter informações detalhadas sobre empresas brasileiras a partir de seu número de CNPJ e de pessoas físicas a partir do seu CPF.
+  title: CreditHub · Consulta Simples e consultas complementares
   version: 1.0.0
+  description: Consulte um CPF ou CNPJ e acompanhe o processamento pelo diagnóstico. Notícias, Empresas Similares e Histórico
+    na Receita Federal são consultas BPQL separadas. Use o parâmetro q no POST e os campos indicados por x-credithub-queries.
+    A consulta inicial e os serviços opcionais podem consumir saldo. Confira o plano da conta.
+  x-query-count: 15
+  x-source-count: 8
+  x-source-version: 1.0.0
 servers:
-  - url: https://irql.credithub.com.br
-    description: Servidor principal
+- url: https://irql.credithub.com.br
+  description: Produção. Operações com custo afetam a conta autenticada.
+security:
+- credencialBearer: []
+- chaveDoCliente: []
+tags:
+- name: Catálogo
+- name: Consultas
 paths:
   /simples/{SUA_API_KEY}/{CNPJ_OU_CPF_A_SER_PESQUISADO}:
     get:
-      summary: Consulta de CNPJ/CPF
-      description: |
-        Retorna informações detalhadas sobre empresas ou pessoas físicas com base no CNPJ ou CPF.
-        A consulta é assíncrona, ou seja, o resultado pode não estar disponível imediatamente.
-        Utilize o parâmetro `callback` para receber notificações sobre o andamento da consulta.
+      operationId: consultarDocumentoSimples
+      summary: Consultar CPF ou CNPJ pela rota de compatibilidade
+      description: A chave é obrigatória no caminho desta rota. Para evitar credenciais em URLs, prefira POST / com Bearer
+        e CONSULTASIMPLES.DOCUMENT. São duas formas de iniciar a mesma operação. Escolha uma delas. A solicitação e os adicionais
+        podem gerar consumo. Não faça pré-carregamento ou repetição automática. Acompanhe com CONSULTASIMPLES.DIAGNOSTICO.
       parameters:
-        - name: SUA_API_KEY
-          in: path
-          required: true
-          description: Sua chave de API fornecida pelo CreditHub
-          schema:
-            type: string
-        - name: CNPJ_OU_CPF_A_SER_PESQUISADO
-          in: path
-          required: true
-          description: O número de CNPJ da empresa ou CPF da pessoa a ser pesquisado
-          schema:
-            type: string
-        - name: serasa
-          in: query
-          required: false
-          description: Parâmetro pefin|refin. Se true, retorna informações de PEFIN/REFIN Serasa.
-          schema:
-            type: boolean
-        - name: boavista
-          in: query
-          required: false
-          description: Parâmetro pefin|refin. Se true, retorna informações de PEFIN/REFIN Boa Vista.
-          schema:
-            type: boolean
-        - name: veiculos
-          in: query
-          required: false
-          description: Se definido como true, retorna informações sobre veículos.
-          schema:
-            type: boolean
-        - name: callback
-          in: query
-          required: false
-          description: URL que receberá os JSONs com os dados atualizados (notificações de andamento da consulta).
-          schema:
-            type: string
+      - name: SUA_API_KEY
+        in: path
+        required: true
+        description: Chave obrigatória nesta rota. Oculte o caminho nos registros de acesso.
+        schema:
+          type: string
+          minLength: 1
+          format: password
+      - name: CNPJ_OU_CPF_A_SER_PESQUISADO
+        in: path
+        required: true
+        description: CPF ou CNPJ numérico sem pontuação.
+        schema:
+          $ref: '#/components/schemas/Documento'
+      - name: async
+        in: query
+        description: Processamento assíncrono. Com true, as demais fontes continuam em segundo plano após a coleta inicial
+          de protestos.
+        schema:
+          type: boolean
+      - name: serasa
+        in: query
+        description: Solicitar o complemento REFIN. Equivale a refin.
+        schema:
+          type: boolean
+      - name: refin
+        in: query
+        description: Solicitar o complemento REFIN. Equivale a serasa.
+        schema:
+          type: boolean
+      - name: boavista
+        in: query
+        description: Solicitar o complemento PEFIN. Equivale a pefin.
+        schema:
+          type: boolean
+      - name: pefin
+        in: query
+        description: Solicitar o complemento PEFIN. Equivale a boavista.
+        schema:
+          type: boolean
+      - name: veiculos
+        in: query
+        description: Solicitar veículos vinculados ao documento.
+        schema:
+          type: boolean
+      - name: score
+        in: query
+        description: Solicitar Score Serasa. Equivale a scoreSerasa.
+        schema:
+          type: boolean
+      - name: scoreSerasa
+        in: query
+        description: Solicitar Score Serasa. Equivale a score.
+        schema:
+          type: boolean
+      - name: scoreBoaVista
+        in: query
+        description: Solicitar Score Boa Vista.
+        schema:
+          type: boolean
+      - name: callback
+        in: query
+        description: Use HTTPS neste perfil. A URL fornecida substitui a anterior para a mesma consulta. Omitir o campo
+          preserva o cadastro. Trate notificações repetidas e fora de ordem.
+        schema:
+          type: string
+          format: uri
+          pattern: ^https://
+          title: URL HTTPS do seu servidor para receber atualizações
+          description: Use HTTPS neste perfil. A URL fornecida substitui a anterior para a mesma consulta. Omitir o campo
+            preserva o cadastro. Trate notificações repetidas e fora de ordem.
       responses:
-        "200":
-          description: Consulta realizada com sucesso
+        '200':
+          description: Confira completed e o estado das fontes. Pode haver resultado parcial.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  external-source:
-                    type: string
-                    enum:
-                      [
-                        "external-source loading",
-                        "success",
-                        "external-source error",
-                      ]
-                    description: >-
-                      Indica o estado da consulta:
-                      * external-source loading: A consulta foi recebida e aguarda processamento.
-                      * success: A consulta foi concluída e os dados estão disponíveis.
-                      * external-source error: Ocorreu um erro durante a consulta ou não há dados.
-                  data:
-                    type: object
-                    description: Dados da consulta em JSON
-        "400":
-          description: Requisição inválida (parâmetros incorretos). Verifique se todos os parâmetros obrigatórios foram fornecidos e se os valores estão no formato correto.
-        "401":
-          description: Não autorizado (chave de API inválida ou ausente). Verifique se você está enviando a chave de API correta no cabeçalho da requisição.
-        "500":
-          description: Erro interno do servidor
+                $ref: '#/components/schemas/ConsultaSimples'
+        '400':
+          $ref: '#/components/responses/Erro400'
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '402':
+          $ref: '#/components/responses/Erro402'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '422':
+          $ref: '#/components/responses/Erro422'
+        '428':
+          $ref: '#/components/responses/Erro428'
+        '500':
+          $ref: '#/components/responses/Erro500'
+        '503':
+          $ref: '#/components/responses/Erro503'
+        default:
+          $ref: '#/components/responses/OutroErro'
+      security: []
+      x-openai-isConsequential: true
+      callbacks:
+        atualizacaoDaConsulta:
+          '{$request.query.callback}':
+            post:
+              operationId: receberAtualizacaoDaConsulta
+              description: Seu servidor recebe atualizações em JSON. Proteja os dados e processe duplicatas de forma idempotente.
+              security: []
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      additionalProperties: true
+              responses:
+                2XX:
+                  description: Notificação recebida pelo integrador.
+  /:
+    get:
+      tags:
+      - Catálogo
+      operationId: obterCatalogoBpql
+      summary: Listar as fontes documentadas disponíveis para a conta
+      description: A operação MCP.INFO retorna o catálogo BPQL em JSON por padrão, sem consultar um CPF ou CNPJ. Exige conta
+        ativa, verificada e com acesso ao catálogo. Este perfil usa documented=true para limitar a listagem às fontes documentadas.
+        Confira a permissão efetiva de cada consulta antes de executá-la.
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: Comando de leitura do catálogo.
+        schema:
+          type: string
+          enum:
+          - SELECT FROM 'MCP'.'INFO'
+      - name: documented
+        in: query
+        required: true
+        description: Filtro obrigatório neste perfil para obter apenas fontes documentadas.
+        schema:
+          type: string
+          enum:
+          - 'true'
+      - name: database
+        in: query
+        required: false
+        description: Filtro opcional por nome da fonte.
+        schema:
+          type: string
+          minLength: 1
+      - name: table
+        in: query
+        required: false
+        description: Filtro opcional por nome da operação na fonte.
+        schema:
+          type: string
+          minLength: 1
+      - name: format
+        in: query
+        required: false
+        description: Sem este parâmetro, o catálogo é retornado em JSON. Use xml para obter o envelope XML.
+        schema:
+          type: string
+          enum:
+          - xml
+      responses:
+        '200':
+          description: Catálogo autenticado em JSON ou XML. Os totais refletem os filtros e as permissões da conta.
           content:
-            application/xml:
+            application/json:
               schema:
+                $ref: '#/components/schemas/Catalogo'
+            text/xml:
+              schema:
+                $ref: '#/components/schemas/RespostaBpql'
+        '400':
+          $ref: '#/components/responses/Erro400'
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '422':
+          $ref: '#/components/responses/Erro422'
+        '428':
+          $ref: '#/components/responses/Erro428'
+        '500':
+          $ref: '#/components/responses/Erro500'
+        '503':
+          $ref: '#/components/responses/Erro503'
+        default:
+          $ref: '#/components/responses/OutroErro'
+    post:
+      tags:
+      - Consultas
+      operationId: executarConsultaBpql
+      summary: Executar uma consulta por comando BPQL
+      description: 'Selecione q sem alterar a sintaxe BPQL. O campo x-credithub-queries vincula cada comando a um esquema
+        de entrada. Os exemplos de q são alternativas, não uma sequência para executar. As consultas podem consumir saldo.
+        Confira preço e autorização antes de enviar. Não repita a chamada automaticamente depois de uma falha de rede.
+
+
+        Para verificar o formato de sucesso de cada consulta, consulte response.mediaTypes em x-credithub-queries. Uma lista
+        vazia indica que a fonte não garante um tipo. Os ponteiros jsonSchema e xmlSchema identificam os esquemas disponíveis.
+        Em caso de erro, o gateway pode enviar XML mesmo quando a consulta retorna JSON. No XML BPQL, verifique cabeçalho,
+        avisos e exceções antes de interpretar o corpo. No JSON, confira o estado das fontes. Um dado ausente não representa
+        zero.
+
+
+        ### Consulta Simples
+
+
+        **DIAGNOSTICO** lê a consulta da conta sem nova aquisição ou cobrança. Informe date para selecionar o dia. Quando
+        a data é omitida, procura a consulta de hoje e, na ausência dela, a mais recente. Verifique fontes e pendentes,
+        pois o término do processamento pode incluir falhas.
+
+
+        **DOCUMENT** pode consumir franquia ou saldo. Solicite autorização antes de executar. A primeira coleta de protestos
+        ocorre durante a requisição, inclusive com async=true. Nesse modo as demais fontes continuam em segundo plano. HTTP
+        200 com completed=false indica que a resposta ainda é parcial. Um novo DOCUMENT pode tentar a coleta de protestos
+        novamente e uma nova consulta em outro dia pode gerar consumo. Use DIAGNOSTICO para verificar andamento. Evite repetições
+        automáticas após falha de rede.
+
+
+        Exemplo de montagem de uma consulta autorizada, com marcador a substituir pelo documento numérico no cliente.
+
+
+        ```http
+
+        POST /?q=SELECT%20FROM%20%27CONSULTASIMPLES%27.%27DOCUMENT%27 HTTP/1.1
+
+        Host: irql.credithub.com.br
+
+        Authorization: Bearer <CREDENCIAL_DE_API>
+
+        Content-Type: application/x-www-form-urlencoded
+
+
+        documento=<CPF_OU_CNPJ_AUTORIZADO>&async=true
+
+        ```'
+      x-openai-isConsequential: true
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: Comando completo da consulta. Selecione uma única alternativa.
+        schema:
+          type: string
+          enum:
+          - SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT'
+          - SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'
+          - SELECT FROM 'NOTICIAS'.'CONSULTA'
+          - SELECT FROM 'RECEITADADOSABERTOS'.'SIMILARES'
+          - SELECT FROM 'RFB'.'HISTORICO'
+          - SELECT FROM 'PROTESTOS'.'HISTORY'
+          - SELECT FROM 'FOLLOWDOCUMENT'.'RETRIEVE'
+          - SELECT FROM 'FOLLOWDOCUMENT'.'LIST'
+          - SELECT FROM 'FOLLOWDOCUMENT'.'HISTORY'
+          - SELECT FROM 'JUSBR'.'DOCUMENTO'
+          - SELECT FROM 'JUSBR'.'PROCESSO'
+          - SELECT FROM 'JUSBR'.'SITUACAO'
+          - SELECT FROM 'JUSBR'.'BINARIO'
+          - SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSOS'
+          - SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSO'
+      requestBody:
+        description: Campos da consulta selecionada por q. Use texto para identificadores com zeros à esquerda. A obrigatoriedade
+          depende da consulta.
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/Entrada.CONSULTASIMPLES.DOCUMENT'
+              - $ref: '#/components/schemas/Entrada.CONSULTASIMPLES.DIAGNOSTICO'
+              - $ref: '#/components/schemas/Entrada.NOTICIAS.CONSULTA'
+              - $ref: '#/components/schemas/Entrada.RECEITADADOSABERTOS.SIMILARES'
+              - $ref: '#/components/schemas/Entrada.RFB.HISTORICO'
+              - $ref: '#/components/schemas/Entrada.PROTESTOS.HISTORY'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.RETRIEVE'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.LIST'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.HISTORY'
+              - $ref: '#/components/schemas/Entrada.JUSBR.DOCUMENTO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.PROCESSO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.SITUACAO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.BINARIO'
+              - $ref: '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSOS'
+              - $ref: '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSO'
+          multipart/form-data:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/Entrada.CONSULTASIMPLES.DOCUMENT'
+              - $ref: '#/components/schemas/Entrada.CONSULTASIMPLES.DIAGNOSTICO'
+              - $ref: '#/components/schemas/Entrada.NOTICIAS.CONSULTA'
+              - $ref: '#/components/schemas/Entrada.RECEITADADOSABERTOS.SIMILARES'
+              - $ref: '#/components/schemas/Entrada.RFB.HISTORICO'
+              - $ref: '#/components/schemas/Entrada.PROTESTOS.HISTORY'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.RETRIEVE'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.LIST'
+              - $ref: '#/components/schemas/Entrada.FOLLOWDOCUMENT.HISTORY'
+              - $ref: '#/components/schemas/Entrada.JUSBR.DOCUMENTO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.PROCESSO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.SITUACAO'
+              - $ref: '#/components/schemas/Entrada.JUSBR.BINARIO'
+              - $ref: '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSOS'
+              - $ref: '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSO'
+      responses:
+        '200':
+          description: Resultado da consulta conforme a fonte e o formato solicitado. Pode incluir avisos, resultados parciais
+            ou um arquivo.
+          content:
+            text/xml:
+              schema:
+                $ref: '#/components/schemas/RespostaBpql'
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/NoticiasCnpj'
+                - $ref: '#/components/schemas/Monitoramento'
+                - $ref: '#/components/schemas/ListaMonitoramentos'
+                - $ref: '#/components/schemas/JusbrSituacao'
+                - $ref: '#/components/schemas/JusbrProcesso'
+                - $ref: '#/components/schemas/JusbrDocumento'
+                - $ref: '#/components/schemas/HistoricoProtestos'
+                - $ref: '#/components/schemas/HistoricoMonitoramento'
+                - $ref: '#/components/schemas/Diagnostico'
+                - $ref: '#/components/schemas/ConsultaSimples'
+                - $ref: '#/components/schemas/ArquivoBase64'
+                - type: object
+                  additionalProperties: true
+                - type: array
+                  items: {}
+            '*/*':
+              schema:
+                description: Arquivo em seu formato original ou conteúdo bruto da fonte. Confira o cabeçalho Content-Type.
+        '400':
+          $ref: '#/components/responses/Erro400'
+        '401':
+          $ref: '#/components/responses/Erro401'
+        '402':
+          $ref: '#/components/responses/Erro402'
+        '403':
+          $ref: '#/components/responses/Erro403'
+        '422':
+          $ref: '#/components/responses/Erro422'
+        '428':
+          $ref: '#/components/responses/Erro428'
+        '500':
+          $ref: '#/components/responses/Erro500'
+        '503':
+          $ref: '#/components/responses/Erro503'
+        default:
+          $ref: '#/components/responses/OutroErro'
+      x-credithub-input-by-query:
+        SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT': '#/components/schemas/Entrada.CONSULTASIMPLES.DOCUMENT'
+        SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO': '#/components/schemas/Entrada.CONSULTASIMPLES.DIAGNOSTICO'
+        SELECT FROM 'NOTICIAS'.'CONSULTA': '#/components/schemas/Entrada.NOTICIAS.CONSULTA'
+        SELECT FROM 'RECEITADADOSABERTOS'.'SIMILARES': '#/components/schemas/Entrada.RECEITADADOSABERTOS.SIMILARES'
+        SELECT FROM 'RFB'.'HISTORICO': '#/components/schemas/Entrada.RFB.HISTORICO'
+        SELECT FROM 'PROTESTOS'.'HISTORY': '#/components/schemas/Entrada.PROTESTOS.HISTORY'
+        SELECT FROM 'FOLLOWDOCUMENT'.'RETRIEVE': '#/components/schemas/Entrada.FOLLOWDOCUMENT.RETRIEVE'
+        SELECT FROM 'FOLLOWDOCUMENT'.'LIST': '#/components/schemas/Entrada.FOLLOWDOCUMENT.LIST'
+        SELECT FROM 'FOLLOWDOCUMENT'.'HISTORY': '#/components/schemas/Entrada.FOLLOWDOCUMENT.HISTORY'
+        SELECT FROM 'JUSBR'.'DOCUMENTO': '#/components/schemas/Entrada.JUSBR.DOCUMENTO'
+        SELECT FROM 'JUSBR'.'PROCESSO': '#/components/schemas/Entrada.JUSBR.PROCESSO'
+        SELECT FROM 'JUSBR'.'SITUACAO': '#/components/schemas/Entrada.JUSBR.SITUACAO'
+        SELECT FROM 'JUSBR'.'BINARIO': '#/components/schemas/Entrada.JUSBR.BINARIO'
+        SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSOS': '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSOS'
+        SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSO': '#/components/schemas/Entrada.PROCESSOSJURIDICOS.PROCESSO'
+components:
+  securitySchemes:
+    credencialBearer:
+      type: http
+      scheme: bearer
+      description: Preferencial. Envie a credencial de API do CreditHub em Authorization. Não inclua a credencial na URL.
+    chaveDoCliente:
+      type: apiKey
+      in: query
+      name: apiKey
+      description: Compatibilidade com o cliente @credithub/webservice. A chave integra a URL nesta modalidade. Evite URLs
+        compartilhadas e registros que contenham a query string.
+  schemas:
+    Documento:
+      type: string
+      pattern: ^(?:[0-9]{11}|[0-9]{14})$
+      description: CPF de 11 dígitos ou CNPJ numérico de 14 dígitos, sem máscara neste perfil. O servidor confere os dígitos
+        verificadores.
+    Catalogo:
+      type: object
+      required:
+      - schemaVersion
+      - generatedAt
+      - summary
+      - sources
+      - tools
+      properties:
+        schemaVersion:
+          type: string
+          description: Versão do manifesto retornado pela conta.
+        generatedAt:
+          type: string
+          format: date-time
+        summary:
+          type: object
+          required:
+          - sources
+          - tools
+          properties:
+            sources:
+              type: integer
+              minimum: 0
+            tools:
+              type: integer
+              minimum: 0
+            documentedSources:
+              type: integer
+              minimum: 0
+            accessibleTools:
+              type: integer
+              minimum: 0
+        sources:
+          type: array
+          items:
+            type: object
+            required:
+            - database
+            - tools
+            properties:
+              database:
+                type: string
+              documented:
+                type: boolean
+              accessible:
+                type: boolean
+              tools:
+                type: array
+                items:
+                  type: string
+        tools:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - accessible
+            properties:
+              name:
+                type: string
+              accessible:
+                type: boolean
+                description: Indicação de acesso pelo contrato. O servidor valida as permissões a cada requisição.
+              documented:
+                type: boolean
+              inputSchema:
+                type: object
+                description: Esquema dos parâmetros descritos para a operação.
+    Diagnostico:
+      type: object
+      required:
+      - documento
+      - completed
+      - fontes
+      - pendentes
+      properties:
+        documento:
+          $ref: '#/components/schemas/Documento'
+        completed:
+          type: boolean
+          description: O valor false indica que há processamento pendente. O valor true pode incluir falha, abandono ou
+            cópia anterior. Confira o status de cada fonte.
+        expira:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        fontes:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstadoDaFonte'
+        pendentes:
+          type: array
+          items:
+            type: string
+            description: Nome de uma fonte pendente.
+    EstadoDaFonte:
+      type: object
+      required:
+      - fonte
+      - status
+      properties:
+        fonte:
+          type: string
+        status:
+          type: string
+          enum:
+          - consultando
+          - retentativa
+          - reprocessando
+          - concluida
+          - abandonada
+          - desconhecida
+          - falha
+          - copia-historica
+        concluida:
+          type: boolean
+        falhaTecnica:
+          type: boolean
+        proximaTentativa:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tentativas:
+          type: integer
+          minimum: 0
+      examples:
+      - fonte: Processos judiciais
+        status: consultando
+        concluida: false
+        tentativas: 0
+      - fonte: Protestos
+        status: falha
+        concluida: true
+        falhaTecnica: true
+        tentativas: 2
+    ConsultaSimples:
+      type: object
+      required:
+      - document
+      - completed
+      - data
+      properties:
+        document:
+          $ref: '#/components/schemas/Documento'
+        completed:
+          type: boolean
+          description: O valor false indica processamento pendente. O valor true também pode acompanhar falhas de fontes.
+            Confira o diagnóstico e os avisos de cada bloco.
+        data:
+          description: Os campos variam conforme as fontes e o plano. Dados ausentes, históricos ou restritos não comprovam
+            ausência de ocorrências. Uma coleção vazia pode ser serializada como lista.
+          oneOf:
+          - $ref: '#/components/schemas/DadosDaConsulta'
+          - type: array
+            items: {}
+        state:
+          anyOf:
+          - type: object
+            properties:
+              pdpj:
+                type: integer
+                minimum: 0
+                description: Contagem de ocorrências consideradas nos indicadores atuais. O total bruto fica em data.processosResumo.totalEncontrados.
+          - type: array
+            maxItems: 0
+          description: Indicadores da consulta. Pode ser uma lista vazia enquanto o processamento está pendente.
+        indiciosDeLiminar:
+          type: boolean
+          description: A leitura depende da cobertura contratada e dos dados disponíveis. O valor false não comprova ausência
+            de liminar.
+        indicioPotencial:
+          type: boolean
+        reason:
+          type: string
+          description: Explicação do indicador de liminar, quando disponível.
+    DadosDaConsulta:
+      type: object
+      properties:
+        cnpj:
+          type: string
+        razaoSocial:
+          type: string
+        nomeFantasia:
+          type: string
+        dataAbertura:
+          type: string
+        quantidadeFuncionarios:
+          type: string
+        faixaFuncionarios:
+          type: string
+        porteEmpresa:
+          type: string
+        receitaStatus:
+          type: string
+        dataReceitaStatus:
+          type: string
+        cnae:
+          type: string
+        cnaeDescricao:
+          type: string
+        cnaeGrupo:
+          type: string
+        cnaeSubgrupo:
+          type: string
+        tipoEmpresa:
+          type: string
+        naturezaJuridica:
+          type: string
+        site:
+          type: string
+        regimeTributario:
+          type: string
+        capitalSocial:
+          type: number
+        idadeEmpresa:
+          type: integer
+        faixaIdade:
+          type:
+          - string
+          - integer
+        cpf:
+          type: string
+        nome:
+          type: string
+        sexo:
+          type: string
+        dataNascimento:
+          type: string
+        idade:
+          type: string
+        status:
+          type: string
+        statusData:
+          type: string
+        estadoCivil:
+          type: string
+        enderecos:
+          type: array
+          items:
+            type: object
+            properties:
+              tipoLogradouro:
+                type: string
+              logradouro:
+                type: string
+              numero:
+                type: string
+              complemento:
+                type: string
+              bairro:
+                type: string
+              cidade:
+                type: string
+              uf:
+                type: string
+              cep:
+                type: string
+        telefones:
+          type: array
+          items:
+            type: string
+        telefonesMoveis:
+          type: array
+          items:
+            type: string
+        emails:
+          type: array
+          items:
+            type: string
+        cnaesSecundarios:
+          type: array
+          items:
+            type: object
+            properties:
+              cnae:
+                type: string
+              descricao:
+                type: string
+        quadroSocietario:
+          type: array
+          items:
+            type: object
+            properties:
+              nome:
+                type: string
+              participacao:
+                type: string
+              qualificacaoSocio:
+                type: string
+              dataEntrada:
+                type: string
+              dataSaida:
+                type: string
+        participacoesEmpresas:
+          type: array
+          items:
+            type: object
+        quantidade_dividas:
+          type: integer
+          minimum: 0
+        valor_total_dividas:
+          type: number
+        dividas:
+          type: array
+          items:
+            type: object
+            properties:
+              tipo:
+                type: string
+              tipo_credito:
+                type: string
+              data_inscricao:
+                type: string
+              situacao_inscricao:
+                type: string
+              valor_consolidado:
+                type: number
+        rfb:
+          $ref: '#/components/schemas/DadosReceita'
+        ccf:
+          type: object
+          properties:
+            qtdRegistros:
+              type: integer
+              minimum: 0
+            bancos:
+              type: array
+              items:
                 type: object
                 properties:
-                  BPQL:
+                  banco:
+                    type: string
+                  agencia:
+                    type: string
+                  qteOcorrencias:
+                    type: string
+                  ultimo:
+                    type: string
+                  motivo:
+                    type: string
+        protestos:
+          $ref: '#/components/schemas/ProtestosConsultaSimples'
+        protestosFalha:
+          type:
+          - object
+          - 'null'
+          properties:
+            mensagem:
+              type: string
+            tentativas:
+              type: integer
+              minimum: 0
+            consultadoEm:
+              type: string
+              format: date-time
+            codigo:
+              type: string
+              description: Código do aviso, quando informado.
+          description: Um objeto indica que a coleta de protestos falhou. Não interprete a falha como ausência de protestos.
+            O valor null indica que não há aviso de falha desta coleta.
+        processos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessoJusbr'
+          description: Lista direta de processos recebidos na Consulta Simples. Veja processosResumo para a contagem total
+            e os indicadores.
+        processosResumo:
+          $ref: '#/components/schemas/ResumoProcessual'
+        veiculos:
+          type: array
+          items:
+            type: object
+            properties:
+              placa:
+                type: string
+              municipio:
+                type: string
+              uf:
+                type: string
+              renavam:
+                type: string
+              chassi:
+                type: string
+              motor:
+                type: string
+              ano_fabricacao:
+                type: string
+              ano_modelo:
+                type: string
+              marca_modelo:
+                type: string
+              procedencia:
+                type: string
+              especie:
+                type: string
+              combustivel:
+                type: string
+              cor:
+                type: string
+        pefin:
+          type:
+          - object
+          - array
+          - 'null'
+          description: Bloco opcional. O conteúdo depende da consulta contratada e da disponibilidade da fonte.
+        refin:
+          type:
+          - object
+          - array
+          - 'null'
+          description: Bloco opcional. O conteúdo depende da consulta contratada e da disponibilidade da fonte.
+        scoreSerasa:
+          type:
+          - object
+          - array
+          - 'null'
+          description: Bloco opcional. O conteúdo depende da consulta contratada e da disponibilidade da fonte.
+        scoreBoaVista:
+          type:
+          - object
+          - array
+          - 'null'
+          description: Bloco opcional. O conteúdo depende da consulta contratada e da disponibilidade da fonte.
+      description: Campos opcionais. A disponibilidade varia com o documento, as fontes e os complementos contratados. Verifique
+        os avisos de restrição, cópia ou falha antes de concluir que não há ocorrências.
+      examples:
+      - protestosFalha:
+          mensagem: Consulta de protestos indisponível após nova tentativa imediata
+          tentativas: 2
+      - processos:
+        - numeroProcesso: 0000000-00.0000.0.00.0000
+          situacaoProcessual:
+            estado: nao_confirmada
+            rotulo: Situação não confirmada
+            excluirDosIndicadoresAtuais: false
+        processosResumo:
+          totalEncontrados: 1
+          ocorrenciasConsideradas: 1
+          arquivadosDefinitivamente: 0
+          arquivadosProvisoriamente: 0
+          suspensos: 0
+          situacaoNaoConfirmada: 1
+    ErroBpql:
+      type: string
+      description: O gateway pode enviar XML BPQL em caso de erro. Examine a exceção no cabeçalho do documento e evite registrar
+        o corpo completo.
+    RespostaBpql:
+      type: string
+      description: XML com envelope BPQL ou IRQL. A estrutura de body varia conforme a fonte. Consulte header antes de interpretar
+        os dados.
+    ArquivoBase64:
+      type: object
+      description: Arquivo em JSON para consultas que aceitam base64=TRUE.
+      required:
+      - contentType
+      - filename
+      - size
+      - base64
+      properties:
+        contentType:
+          type: string
+          description: Tipo de mídia do arquivo.
+        filename:
+          type: string
+          description: Nome sugerido para o arquivo.
+        size:
+          type: integer
+          minimum: 0
+          description: Tamanho em bytes antes da codificação.
+        base64:
+          type: string
+          contentEncoding: base64
+          description: Conteúdo do arquivo codificado em Base64.
+    SituacaoProcessual:
+      type: object
+      properties:
+        estado:
+          type: string
+          enum:
+          - arquivado_definitivamente
+          - arquivado_provisoriamente
+          - suspenso
+          - em_andamento
+          - nao_confirmada
+        rotulo:
+          type: string
+        excluirDosIndicadoresAtuais:
+          type: boolean
+          description: Indica se o processo fica fora da contagem atual. Processos com situação não confirmada continuam
+            na contagem.
+        evidencia:
+          type: object
+          properties:
+            descricao:
+              type: string
+            dataHora:
+              type: string
+      required:
+      - estado
+      - rotulo
+      - excluirDosIndicadoresAtuais
+      description: Interpretação dos dados disponíveis. Uma situação não confirmada não equivale a arquivamento.
+    JusbrSituacao:
+      type: object
+      properties:
+        numeroProcesso:
+          type: string
+          description: Número CNJ do processo.
+        situacaoProcessual:
+          $ref: '#/components/schemas/SituacaoProcessual'
+        dataHoraAjuizamento:
+          type: string
+          description: Data e hora quando informadas.
+      required:
+      - numeroProcesso
+      - situacaoProcessual
+      description: A situação pode vir como nao_confirmada quando o detalhe não está disponível.
+      examples:
+      - numeroProcesso: '00000000000000000000'
+        situacaoProcessual:
+          estado: nao_confirmada
+          rotulo: Situação não confirmada
+          excluirDosIndicadoresAtuais: false
+    PecaProcessual:
+      type: object
+      properties:
+        id:
+          type:
+          - string
+          - integer
+          - 'null'
+          description: Identificador da peça, quando informado pela fonte.
+        hrefBinario:
+          type:
+          - string
+          - 'null'
+        hrefTexto:
+          type:
+          - string
+          - 'null'
+      description: Peça vinculada ao processo. A disponibilidade do arquivo depende da fonte e da autorização.
+    TramitacaoProcessual:
+      type: object
+      properties:
+        tribunal:
+          type: object
+          properties:
+            sigla:
+              type:
+              - string
+              - 'null'
+            segmento:
+              type:
+              - string
+              - 'null'
+        grau:
+          type: object
+          properties:
+            nome:
+              type:
+              - string
+              - 'null'
+        orgaoJulgador:
+          type: object
+          properties:
+            nome:
+              type:
+              - string
+              - 'null'
+        valorAcao:
+          type:
+          - number
+          - string
+          - 'null'
+        dataHoraAjuizamento:
+          type:
+          - string
+          - 'null'
+        classe:
+          type: array
+          items:
+            type: object
+            properties:
+              descricao:
+                type:
+                - string
+                - 'null'
+        assunto:
+          type: array
+          items:
+            type: object
+            properties:
+              descricao:
+                type:
+                - string
+                - 'null'
+        partes:
+          type: array
+          items:
+            type: object
+            properties:
+              polo:
+                type:
+                - string
+                - 'null'
+              nome:
+                type:
+                - string
+                - 'null'
+        ultimoMovimento:
+          type:
+          - object
+          - 'null'
+          properties:
+            dataHora:
+              type:
+              - string
+              - 'null'
+            descricao:
+              type:
+              - string
+              - 'null'
+        movimentos:
+          type: array
+          items:
+            type: object
+            properties:
+              dataHora:
+                type:
+                - string
+                - 'null'
+              descricao:
+                type:
+                - string
+                - 'null'
+        documentos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PecaProcessual'
+      description: Os campos variam conforme a fonte e o nível de detalhe da consulta.
+    ProcessoJusbr:
+      type: object
+      properties:
+        numeroProcesso:
+          type: string
+          description: Número CNJ que pode ser usado na consulta de detalhes.
+        siglaTribunal:
+          type:
+          - string
+          - 'null'
+        tramitacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TramitacaoProcessual'
+        tramitacaoAtual:
+          $ref: '#/components/schemas/TramitacaoProcessual'
+        situacaoProcessual:
+          $ref: '#/components/schemas/SituacaoProcessual'
+      required:
+      - numeroProcesso
+    PaginacaoJusbr:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        carregados:
+          type: integer
+          minimum: 0
+        pagina:
+          type: integer
+          minimum: 1
+        tamanhoPagina:
+          type: integer
+          minimum: 1
+          maximum: 100
+        temMais:
+          type: boolean
+        proximoCursor:
+          type:
+          - string
+          - 'null'
+          description: Passe o token sem alterações no parâmetro cursor, junto ao mesmo documento.
+        completo:
+          type: boolean
+          description: Indica se a paginação terminou. Não confirma a situação de cada processo.
+        motivoParcial:
+          type:
+          - string
+          - 'null'
+      description: As informações de paginação podem ser omitidas quando a listagem cabe em uma página.
+    JusbrDocumento:
+      type: object
+      properties:
+        total:
+          type:
+          - integer
+          - string
+          description: Total informado pela fonte. Pode ser maior que a quantidade de itens desta página.
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessoJusbr'
+        paginacao:
+          $ref: '#/components/schemas/PaginacaoJusbr'
+      required:
+      - content
+      description: Lista direta de processos por CPF ou CNPJ. Verifique a paginação antes de considerar os resultados completos.
+      examples:
+      - total: 0
+        content: []
+      - total: 1
+        content:
+        - numeroProcesso: 0000000-00.0000.0.00.0000
+          situacaoProcessual:
+            estado: nao_confirmada
+            rotulo: Situação não confirmada
+            excluirDosIndicadoresAtuais: false
+    JusbrProcesso:
+      description: O detalhe pode vir em um objeto, em uma lista ou dentro de content. Consulte tramitacaoAtual.documentos
+        quando disponível.
+      anyOf:
+      - $ref: '#/components/schemas/ProcessoJusbr'
+      - type: array
+        items:
+          $ref: '#/components/schemas/ProcessoJusbr'
+      - $ref: '#/components/schemas/JusbrDocumento'
+      examples:
+      - - numeroProcesso: 0000000-00.0000.0.00.0000
+          situacaoProcessual:
+            estado: nao_confirmada
+            rotulo: Situação não confirmada
+            excluirDosIndicadoresAtuais: false
+          tramitacaoAtual:
+            documentos: []
+    ResumoProcessual:
+      type: object
+      properties:
+        totalEncontrados:
+          type: integer
+          minimum: 0
+        ocorrenciasConsideradas:
+          type: integer
+          minimum: 0
+        arquivadosDefinitivamente:
+          type: integer
+          minimum: 0
+        arquivadosProvisoriamente:
+          type: integer
+          minimum: 0
+        suspensos:
+          type: integer
+          minimum: 0
+        situacaoNaoConfirmada:
+          type: integer
+          minimum: 0
+          description: Inclui processos que a fonte contou, mas cujos detalhes não foram recebidos.
+      description: totalEncontrados inclui todos os processos conhecidos. ocorrenciasConsideradas exclui os arquivados definitiva
+        ou provisoriamente e os suspensos. A contagem inclui os processos sem situação confirmada.
+    ProtestosConsultaSimples:
+      type: object
+      properties:
+        qtdProtestos:
+          type: integer
+          minimum: 0
+        emergencyCopy:
+          type: boolean
+          description: O valor true indica uma cópia anterior. Verifique a data antes de usar o resultado.
+        copyDate:
+          type: string
+        copyMessage:
+          type: string
+        credentialRequired:
+          type: boolean
+        situacao:
+          type: string
+        liminar:
+          type: boolean
+        cartorios:
+          type: array
+          items:
+            type: object
+            properties:
+              nome:
+                type: string
+              endereco:
+                type: string
+              bairro:
+                type: string
+              cidade:
+                type: string
+              uf:
+                type: string
+              telefone:
+                type: string
+              codigo_cartorio:
+                type: string
+              codigo_cidade:
+                type: string
+              qtdProtestos:
+                type: integer
+                minimum: 0
+              protestos:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    data:
+                      type: string
+                    dataProtesto:
+                      type: string
+                    nomeApresentante:
+                      type: string
+                    nomeCedente:
+                      type: string
+                    nm_chave:
+                      type: string
+                    valor:
+                      type: number
+                    valorProtestado:
+                      type: number
+                    vl_custas:
+                      type: number
+                    temAnuencia:
+                      type: boolean
+      description: Uma liminar ou restrição de acesso pode limitar a exibição. O total zero, isoladamente, não comprova
+        ausência de registros.
+    DadosReceita:
+      type: object
+      properties:
+        cnpj:
+          type: string
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+        situacao:
+          type: string
+        motivo_situacao_cadastral:
+          type: string
+        data_abertura:
+          type: string
+        data_situacao:
+          type: string
+        data_consulta:
+          type: string
+        natureza_juridica:
+          type: string
+        atividade_economica:
+          type: string
+        capital_social:
+          type: number
+        atividades_economicas_secundarias:
+          type: array
+          items:
+            type: object
+            properties:
+              codigo:
+                type: string
+              descricao:
+                type: string
+        socios:
+          type: array
+          items:
+            type: object
+            properties:
+              nome:
+                type: string
+              qualificacao:
+                type: string
+        enderecos:
+          type: array
+          items:
+            type: object
+            properties:
+              logradouro:
+                type: string
+              numero:
+                type: string
+              complemento:
+                type: string
+              cep:
+                type: string
+              bairro:
+                type: string
+              municipio:
+                type: string
+              uf:
+                type: string
+      description: Dados cadastrais da Receita Federal, quando disponíveis.
+    HistoricoProtestos:
+      description: Cada propriedade identifica um protesto. A chave do mapa deve ser tratada como identificador opaco e
+        pode diferir do campo chave. Dados ausentes não comprovam quitação ou cancelamento.
+      oneOf:
+      - type: object
+        additionalProperties:
+          $ref: '#/components/schemas/RegistroHistoricoProtesto'
+      - type: array
+        maxItems: 0
+      examples:
+      - PROTESTO_EXEMPLO:
+          cpfCnpj: DOCUMENTO_EXEMPLO
+          data: 06/03/2025
+          dataProtesto: 06/03/2025
+          valor: 430.5
+          valorProtestado: 430.5
+          temAnuencia: false
+          nomeApresentante: Apresentante de exemplo
+          nomeCedente: Cedente de exemplo
+          chave: PROTESTO_EXEMPLO
+          creation: 10/03/2025
+          custas: null
+          missingAt: null
+          firstSeen: 08/03/2025
+          protestoProvavelmenteExpirado: false
+      - []
+    RegistroHistoricoProtesto:
+      type: object
+      properties:
+        cpfCnpj:
+          type:
+          - string
+          - 'null'
+          description: Documento do devedor.
+        data:
+          type:
+          - string
+          - 'null'
+          description: Data de registro em DD/MM/AAAA.
+        dataProtesto:
+          type:
+          - string
+          - 'null'
+          description: Data do protesto em DD/MM/AAAA.
+        valor:
+          type:
+          - number
+          - 'null'
+          description: Valor da dívida em reais.
+        valorProtestado:
+          type:
+          - number
+          - 'null'
+          description: Valor protestado em reais.
+        temAnuencia:
+          type:
+          - boolean
+          - 'null'
+          description: Indica se houve anuência para baixa.
+        nomeApresentante:
+          type:
+          - string
+          - 'null'
+          description: Apresentante do protesto.
+        nomeCedente:
+          type:
+          - string
+          - 'null'
+          description: Cedente do título.
+        chave:
+          type:
+          - string
+          - 'null'
+          description: Chave informada pela fonte, quando disponível.
+        creation:
+          type: string
+          description: Data da consulta associada ao registro em DD/MM/AAAA.
+        custas:
+          type:
+          - number
+          - 'null'
+          description: Custas do protesto em reais.
+        missingAt:
+          type:
+          - string
+          - 'null'
+          description: Data em que o registro deixou de ser observado, em DD/MM/AAAA. A ausência por si só não confirma
+            a baixa.
+        firstSeen:
+          type:
+          - string
+          - 'null'
+          description: Primeira vez em que a consulta observou o protesto, em DD/MM/AAAA.
+        protestoProvavelmenteExpirado:
+          type: boolean
+          description: Estimativa baseada no intervalo entre o protesto e sua ausência no histórico. Não certifica a baixa.
+    Monitoramento:
+      type: object
+      description: Estado disponível para o documento. Os campos podem ser preenchidos em momentos diferentes. O exemplo
+        mostra somente as propriedades de interesse do cliente.
+      required:
+      - document
+      - state
+      - markers
+      properties:
+        document:
+          type: string
+          description: CPF ou CNPJ numérico, sem máscara.
+        state:
+          oneOf:
+          - type: object
+            properties:
+              socios:
+                type: integer
+                description: Quantidade de sócios da empresa.
+              capitalSocial:
+                type: integer
+                description: Capital social informado pela fonte, em valor inteiro. Confirme a unidade antes de usá-lo em
+                  cálculos.
+              protestos:
+                type: integer
+                description: Quantidade de protestos.
+              ccf:
+                type: integer
+                description: Quantidade de ocorrências de cheques sem fundos.
+              pdpj:
+                type: integer
+                description: Quantidade de processos judiciais. Para listar processos, consulte JUSBR.DOCUMENTO.
+          - type: array
+            maxItems: 0
+        markers:
+          type: array
+          items:
+            type: string
+          description: Marcadores personalizados ou automáticos, como has-protesto, has-ccf, has-pdpj e rfb-invalid.
+        config:
+          oneOf:
+          - type: object
+            properties:
+              name:
+                type:
+                - string
+                - 'null'
+                description: Nome para exibição, adicionado na listagem.
+          - type: array
+            maxItems: 0
+        data:
+          oneOf:
+          - type: object
+            properties:
+              situacaoCadastral:
+                type: string
+                description: Situação cadastral mais recente.
+              situacaoCadastralAnterior:
+                type: string
+                description: Situação cadastral anterior, quando registrada.
+          - type: array
+            maxItems: 0
+      examples:
+      - document: DOCUMENTO_EXEMPLO
+        state:
+          socios: 2
+          capitalSocial: 500000
+          protestos: 0
+          ccf: 0
+          pdpj: 2
+        markers:
+        - cliente
+        - has-pdpj
+        config: []
+        data:
+          situacaoCadastral: ATIVA
+          situacaoCadastralAnterior: ''
+    ListaMonitoramentos:
+      type: array
+      items:
+        $ref: '#/components/schemas/Monitoramento'
+      examples:
+      - - document: DOCUMENTO_EXEMPLO
+          state:
+            protestos: 0
+            ccf: 0
+            pdpj: 2
+          markers:
+          - cliente
+          - has-pdpj
+          config:
+            name: Empresa de exemplo
+          data: []
+      - []
+    HistoricoMonitoramento:
+      type: object
+      description: Histórico do monitoramento ativo na conta. Os horários são UTC. Um alerta aceito pelo provedor não comprova
+        recebimento pelo destinatário.
+      required:
+      - document
+      - sources
+      - events
+      - nextCursor
+      - alerts
+      - nextAlertCursor
+      properties:
+        document:
+          type: string
+          description: CPF ou CNPJ numérico monitorado.
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                description: Fonte acompanhada, como protestos, ccf, processos ou rfb.
+              availability:
+                type: string
+                description: Disponibilidade da fonte. A fonte histórica de liminares está desativada.
+              lastSourceSuccessAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              nextScheduledAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              suspensionReason:
+                type: string
+                description: Motivo da suspensão, quando identificado.
+              eligibilityUnverified:
+                type: boolean
+                description: A elegibilidade atual não pôde ser confirmada.
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Identificador opaco da verificação.
+              source:
+                type: string
+              at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              sourceStatus:
+                type: string
+                enum:
+                - success
+                - error
+                - unknown
+              callbackStatus:
+                type: string
+                enum:
+                - accepted
+                - failed
+                - pending
+                - unknown
+              callbackAttempts:
+                type: integer
+              applicationStatus:
+                type: string
+                enum:
+                - applied
+                - unverified
+              notificationStatus:
+                type: string
+                description: Uma verificação não confirma o envio de alerta.
+              suspensionReason:
+                type: string
+              callbackSuspensionReason:
+                type: string
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Envie em before para a próxima página de verificações.
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Identificador opaco do alerta.
+              source:
+                type: string
+              at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: Horário de agendamento do alerta.
+              status:
+                type: string
+                enum:
+                - provider_accepted
+                - send_failed
+                - unverified
+        nextAlertCursor:
+          type:
+          - string
+          - 'null'
+          description: Envie em alertsBefore para a próxima página de alertas.
+      examples:
+      - document: DOCUMENTO_EXEMPLO
+        sources:
+        - source: protestos
+          availability: active
+          lastSourceSuccessAt: '2025-03-12T13:15:00Z'
+          nextScheduledAt: null
+        events:
+        - id: EVENTO_EXEMPLO
+          source: protestos
+          at: '2025-03-12T13:15:00Z'
+          sourceStatus: success
+          callbackStatus: accepted
+          callbackAttempts: 1
+          applicationStatus: applied
+          notificationStatus: unverified
+        nextCursor: null
+        alerts: []
+        nextAlertCursor: null
+    NoticiasCnpj:
+      type: object
+      required:
+      - NOTICIAS
+      properties:
+        NOTICIAS:
+          type: object
+          required:
+          - status
+          properties:
+            status:
+              type: string
+              enum:
+              - nao_consultado
+              - pendente
+              - indisponivel
+              - sem_resultados
+              - inconclusivo
+              - concluido
+              - parcial
+              description: nao_consultado indica ausência de pesquisa para os filtros. sem_resultados indica pesquisa realizada
+                sem publicações no recorte.
+            snapshotId:
+              type:
+              - string
+              - 'null'
+              description: Identificador opaco da pesquisa. Reutilize para acompanhar esta execução.
+            consultado_em:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            cobertura:
+              type: object
+              description: Período, limites e contadores de fontes.
+            agregado:
+              type: object
+              properties:
+                resumo:
+                  type:
+                  - string
+                  - 'null'
+                resumo_cobertura:
+                  type:
+                  - string
+                  - 'null'
+                afirmacoes:
+                  type: array
+                  items:
                     type: object
-                    properties:
-                      header:
-                        type: object
-                        properties:
-                          description:
-                            type: string
-                          date-time:
-                            type: string
-                          exception:
-                            type: object
-                            properties:
-                              id:
-                                type: string
-                                example: GENERICO
-                              code:
-                                type: integer
-                                example: 0
-                              source:
-                                type: string
-                                example: GENERICO
-                              message:
-                                type: string
-                                example: É necessário uma chave de acesso
-                      body:
-                        type: object
+            fontes_consultadas:
+              type: array
+              items: {}
+            evidencias:
+              type: array
+              items: {}
+      examples:
+      - NOTICIAS:
+          status: nao_consultado
+          snapshotId: null
+          consultado_em: null
+          agregado:
+            resumo: null
+            afirmacoes: []
+          evidencias: []
+    EmpresasSimilaresXml:
+      type: string
+      description: XML BPQL. Em body/similares, leia os elementos empresa e seus atributos cnpj, matriz, fantasia, porte,
+        capital (centavos), abertura, bairro e afinidade, quando presentes. Até seis empresas. A lista pode estar vazia.
+      examples:
+      - <BPQL><header/><body><similares documento="CNPJ_CONSULTADO" cnae="0000000" municipio="Cidade" uf="SP"><empresa cnpj="CNPJ_SIMILAR"
+        matriz="1" afinidade="Porte">Empresa de exemplo</empresa></similares></body></BPQL>
+    HistoricoReceitaXml:
+      type: string
+      description: XML BPQL. Leia body/RFBHistorico/resumo, sociosTimeline/socio, eventos/evento e snapshots/snapshot. Períodos
+        indisponíveis não comprovam ausência de alterações ou vínculos.
+      examples:
+      - <BPQL><header/><body><RFBHistorico><resumo totalEventos="0" totalSociosAtivos="0" totalExSocios="0"/><sociosTimeline/><eventos/><snapshots/></RFBHistorico></body></BPQL>
+    Entrada.CONSULTASIMPLES.DIAGNOSTICO:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ
+        date:
+          type: string
+          title: Data da consulta (AAAA-MM-DD)
+      required:
+      - documento
+      additionalProperties: true
+      title: CONSULTASIMPLES.DIAGNOSTICO
+      description: Verifica o andamento das fontes da Consulta Simples por documento e dia, sem iniciar outra consulta.
+    Entrada.CONSULTASIMPLES.DOCUMENT:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ
+        async:
+          type: string
+          title: Processamento assíncrono. Com true, as demais fontes continuam em segundo plano após a coleta inicial de
+            protestos.
+          enum:
+          - 'true'
+          - 'false'
+        serasa:
+          type: string
+          title: Solicitar o complemento REFIN. Equivale a refin.
+          enum:
+          - 'true'
+          - 'false'
+        refin:
+          type: string
+          title: Solicitar o complemento REFIN. Equivale a serasa.
+          enum:
+          - 'true'
+          - 'false'
+        boavista:
+          type: string
+          title: Solicitar o complemento PEFIN. Equivale a pefin.
+          enum:
+          - 'true'
+          - 'false'
+        pefin:
+          type: string
+          title: Solicitar o complemento PEFIN. Equivale a boavista.
+          enum:
+          - 'true'
+          - 'false'
+        veiculos:
+          type: string
+          title: Solicitar veículos vinculados ao documento.
+          enum:
+          - 'true'
+          - 'false'
+        score:
+          type: string
+          title: Solicitar Score Serasa. Equivale a scoreSerasa.
+          enum:
+          - 'true'
+          - 'false'
+        scoreSerasa:
+          type: string
+          title: Solicitar Score Serasa. Equivale a score.
+          enum:
+          - 'true'
+          - 'false'
+        scoreBoaVista:
+          type: string
+          title: Solicitar Score Boa Vista.
+          enum:
+          - 'true'
+          - 'false'
+        callback:
+          type: string
+          format: uri
+          pattern: ^https://
+          title: URL HTTPS do seu servidor para receber atualizações
+          description: Use HTTPS neste perfil. A URL fornecida substitui a anterior para a mesma consulta. Omitir o campo
+            preserva o cadastro. Trate notificações repetidas e fora de ordem.
+      required:
+      - documento
+      additionalProperties: true
+      title: CONSULTASIMPLES.DOCUMENT
+      description: Consulta um CPF ou CNPJ. A opção assíncrona permite acompanhar a conclusão das fontes pelo diagnóstico.
+    Entrada.FOLLOWDOCUMENT.HISTORY:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ numérico monitorado, com ou sem máscara
+        limit:
+          type: string
+          title: Itens por lista, de 1 a 50 (padrão 20)
+        before:
+          type: string
+          title: Cursor de verificações recebido em nextCursor
+        alertsBefore:
+          type: string
+          title: Cursor de alertas recebido em nextAlertCursor
+      required:
+      - documento
+      additionalProperties: true
+      title: FOLLOWDOCUMENT.HISTORY
+      description: Consulta o histórico de verificações e alertas de um monitoramento ativo da conta. As duas listas têm
+        paginação independente.
+    Entrada.FOLLOWDOCUMENT.LIST:
+      type: object
+      properties:
+        marker:
+          type: string
+          title: Marcadores separados por vírgula
+      required: []
+      additionalProperties: true
+      title: FOLLOWDOCUMENT.LIST
+      description: Lista os documentos monitorados pela conta. Para filtrar, informe os marcadores separados por vírgula.
+    Entrada.FOLLOWDOCUMENT.RETRIEVE:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ numérico monitorado, com ou sem máscara
+      required:
+      - documento
+      additionalProperties: true
+      title: FOLLOWDOCUMENT.RETRIEVE
+      description: Consulta o estado e os marcadores de um documento já monitorado pela conta. Os campos disponíveis dependem
+        das fontes que já responderam.
+    Entrada.JUSBR.BINARIO:
+      type: object
+      properties:
+        processo:
+          type: string
+          title: Número CNJ do processo
+        documento:
+          type: string
+          title: Identificador da peça processual
+        base64:
+          type: string
+          title: Retornar conteúdo em Base64
+      required:
+      - processo
+      - documento
+      additionalProperties: true
+      title: JUSBR.BINARIO
+      description: Baixa uma peça processual pelo número CNJ e identificador do documento.
+    Entrada.JUSBR.DOCUMENTO:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ
+        cursor:
+          type: string
+          title: Cursor
+        size:
+          type: string
+          title: Tamanho
+        stream:
+          type: string
+          title: Streaming
+      required:
+      - documento
+      additionalProperties: true
+      title: JUSBR.DOCUMENTO
+      description: Lista processos por CPF ou CNPJ com paginação por cursor.
+    Entrada.JUSBR.PROCESSO:
+      type: object
+      properties:
+        processo:
+          type: string
+          title: Número CNJ do processo
+      required:
+      - processo
+      additionalProperties: true
+      title: JUSBR.PROCESSO
+      description: Detalha o processo pelo número CNJ e lista as peças disponíveis.
+    Entrada.JUSBR.SITUACAO:
+      type: object
+      properties:
+        processo:
+          type: string
+          title: Número CNJ do processo
+      required:
+      - processo
+      additionalProperties: true
+      title: JUSBR.SITUACAO
+      description: Consulta a situação atual de um processo pelo número CNJ.
+    Entrada.NOTICIAS.CONSULTA:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CNPJ
+        snapshotId:
+          type: string
+          title: Referência da pesquisa anterior
+          description: Reutilize o identificador retornado pela própria conta.
+        ctime:
+          type: string
+          title: Referência temporal da consulta original
+          format: date
+          description: Dia da pesquisa no formato AAAA-MM-DD.
+      required:
+      - documento
+      additionalProperties: true
+      title: NOTICIAS.CONSULTA
+      description: Lê a pesquisa de notícias já registrada para o CNPJ nesta conta. Use snapshotId para acompanhar a mesma
+        pesquisa ou ctime para selecionar o dia. Sem histórico, o estado é nao_consultado.
+    Entrada.PROCESSOSJURIDICOS.PROCESSO:
+      type: object
+      properties:
+        processo:
+          type: string
+          title: Número CNJ do processo
+      required:
+      - processo
+      additionalProperties: true
+      title: PROCESSOSJURIDICOS.PROCESSO
+      description: Consulta movimentações de um processo pelo número CNJ.
+    Entrada.PROCESSOSJURIDICOS.PROCESSOS:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ
+      required:
+      - documento
+      additionalProperties: true
+      title: PROCESSOSJURIDICOS.PROCESSOS
+      description: Lista processos por documento. Consulta em descontinuação. Prefira JUSBR.DOCUMENTO.
+    Entrada.PROTESTOS.HISTORY:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ, com ou sem máscara
+      required:
+      - documento
+      additionalProperties: true
+      title: PROTESTOS.HISTORY
+      description: Consulta o histórico consolidado de protestos por CPF ou CNPJ, conforme o plano contratado. O histórico
+        não comprova a situação atual do título.
+    Entrada.RECEITADADOSABERTOS.SIMILARES:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CNPJ
+      required:
+      - documento
+      additionalProperties: true
+      title: RECEITADADOSABERTOS.SIMILARES
+      description: Lista até seis empresas similares ativas, com o mesmo CNAE principal e município. Exige a liberação do
+        CNPJ pela Consulta Simples na mesma conta.
+    Entrada.RFB.HISTORICO:
+      type: object
+      properties:
+        documento:
+          type: string
+          title: CPF ou CNPJ
+        nome:
+          type: string
+          title: Nome completo, necessário para CPF
+      required:
+      - documento
+      additionalProperties: true
+      if:
+        properties:
+          documento:
+            pattern: ^(?:\d{3}\.?){2}\d{3}-?\d{2}$
+      then:
+        required:
+        - nome
+      title: RFB.HISTORICO
+      description: Mostra o histórico na Receita Federal, com alterações cadastrais e vínculos societários. Para CPF, envie
+        também o nome completo do titular.
+  responses:
+    Erro400:
+      description: Parâmetro ausente ou inválido. Confira o nome da consulta e os campos enviados.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro401:
+      description: Credencial ausente, inválida ou expirada, conta bloqueada ou sem a habilitação necessária.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro402:
+      description: Saldo insuficiente ou limite de consumo atingido. Confira o plano antes de tentar novamente.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro403:
+      description: Acesso negado para a operação ou a origem da requisição.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro422:
+      description: Consulta anterior não encontrada para esta conta ou falha de validação da fonte.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro428:
+      description: Uma verificação adicional está pendente. Resolva a exigência pelo canal apropriado antes de repetir a
+        operação.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro500:
+      description: Falha no processamento. Confira se já existe uma consulta antes de reenviar uma operação com custo.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    Erro503:
+      description: Fonte ou serviço temporariamente indisponível.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+    OutroErro:
+      description: Outra resposta do gateway. Confira o status HTTP e o tipo de conteúdo antes de interpretar o corpo.
+      content:
+        text/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/ErroBpql'
+externalDocs:
+  description: Guia de integração da Consulta Simples
+  url: https://github.com/iCheques/api-simples-doc
+x-credithub-queries:
+- name: CONSULTASIMPLES.DOCUMENT
+  database: CONSULTASIMPLES
+  table: DOCUMENT
+  query: SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT'
+  description: Consulta um CPF ou CNPJ. A opção assíncrona permite acompanhar a conclusão das fontes pelo diagnóstico.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ
+      async:
+        type: string
+        title: Processamento assíncrono. Com true, as demais fontes continuam em segundo plano após a coleta inicial de
+          protestos.
+        enum:
+        - 'true'
+        - 'false'
+      serasa:
+        type: string
+        title: Solicitar o complemento REFIN. Equivale a refin.
+        enum:
+        - 'true'
+        - 'false'
+      refin:
+        type: string
+        title: Solicitar o complemento REFIN. Equivale a serasa.
+        enum:
+        - 'true'
+        - 'false'
+      boavista:
+        type: string
+        title: Solicitar o complemento PEFIN. Equivale a pefin.
+        enum:
+        - 'true'
+        - 'false'
+      pefin:
+        type: string
+        title: Solicitar o complemento PEFIN. Equivale a boavista.
+        enum:
+        - 'true'
+        - 'false'
+      veiculos:
+        type: string
+        title: Solicitar veículos vinculados ao documento.
+        enum:
+        - 'true'
+        - 'false'
+      score:
+        type: string
+        title: Solicitar Score Serasa. Equivale a scoreSerasa.
+        enum:
+        - 'true'
+        - 'false'
+      scoreSerasa:
+        type: string
+        title: Solicitar Score Serasa. Equivale a score.
+        enum:
+        - 'true'
+        - 'false'
+      scoreBoaVista:
+        type: string
+        title: Solicitar Score Boa Vista.
+        enum:
+        - 'true'
+        - 'false'
+      callback:
+        type: string
+        format: uri
+        pattern: ^https://
+        title: URL HTTPS do seu servidor para receber atualizações
+        description: Use HTTPS neste perfil. A URL fornecida substitui a anterior para a mesma consulta. Omitir o campo
+          preserva o cadastro. Trate notificações repetidas e fora de ordem.
+    required:
+    - documento
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/ConsultaSimples'
+- name: CONSULTASIMPLES.DIAGNOSTICO
+  database: CONSULTASIMPLES
+  table: DIAGNOSTICO
+  query: SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'
+  description: Verifica o andamento das fontes da Consulta Simples por documento e dia, sem iniciar outra consulta.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ
+      date:
+        type: string
+        title: Data da consulta (AAAA-MM-DD)
+    required:
+    - documento
+    additionalProperties: true
+  billable: false
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/Diagnostico'
+- name: NOTICIAS.CONSULTA
+  database: NOTICIAS
+  table: CONSULTA
+  query: SELECT FROM 'NOTICIAS'.'CONSULTA'
+  description: Lê a pesquisa de notícias já registrada para o CNPJ nesta conta. Use snapshotId para acompanhar a mesma pesquisa
+    ou ctime para selecionar o dia. Sem histórico, o estado é nao_consultado.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CNPJ
+      snapshotId:
+        type: string
+        title: Referência da pesquisa anterior
+        description: Reutilize o identificador retornado pela própria conta.
+      ctime:
+        type: string
+        title: Referência temporal da consulta original
+        format: date
+        description: Dia da pesquisa no formato AAAA-MM-DD.
+    required:
+    - documento
+    additionalProperties: true
+  billable: false
+  group: conta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/NoticiasCnpj'
+    description: JSON com NOTICIAS.status, snapshotId e evidências disponíveis. Esta leitura não inicia uma pesquisa.
+- name: RECEITADADOSABERTOS.SIMILARES
+  database: RECEITADADOSABERTOS
+  table: SIMILARES
+  query: SELECT FROM 'RECEITADADOSABERTOS'.'SIMILARES'
+  description: Lista até seis empresas similares ativas, com o mesmo CNAE principal e município. Exige a liberação do CNPJ
+    pela Consulta Simples na mesma conta.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CNPJ
+    required:
+    - documento
+    additionalProperties: true
+  billable: false
+  group: consulta
+  response:
+    mediaTypes:
+    - text/xml
+    xmlSchema: '#/components/schemas/EmpresasSimilaresXml'
+    description: Em body/similares, leia cada empresa e seus atributos. A lista pode estar vazia.
+- name: RFB.HISTORICO
+  database: RFB
+  table: HISTORICO
+  query: SELECT FROM 'RFB'.'HISTORICO'
+  description: Mostra o histórico na Receita Federal, com alterações cadastrais e vínculos societários. Para CPF, envie
+    também o nome completo do titular.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ
+      nome:
+        type: string
+        title: Nome completo, necessário para CPF
+    required:
+    - documento
+    additionalProperties: true
+    if:
+      properties:
+        documento:
+          pattern: ^(?:\d{3}\.?){2}\d{3}-?\d{2}$
+    then:
+      required:
+      - nome
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - text/xml
+    xmlSchema: '#/components/schemas/HistoricoReceitaXml'
+    description: Em body/RFBHistorico, leia resumo, sociosTimeline, eventos e snapshots.
+- name: PROTESTOS.HISTORY
+  database: PROTESTOS
+  table: HISTORY
+  query: SELECT FROM 'PROTESTOS'.'HISTORY'
+  description: Consulta o histórico consolidado de protestos por CPF ou CNPJ, conforme o plano contratado. O histórico não
+    comprova a situação atual do título.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ, com ou sem máscara
+    required:
+    - documento
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/HistoricoProtestos'
+    description: Mapa de registros históricos por identificador. A ausência de registros pode ser representada por uma lista
+      vazia. As datas usam DD/MM/AAAA e os valores monetários são números em reais.
+- name: FOLLOWDOCUMENT.RETRIEVE
+  database: FOLLOWDOCUMENT
+  table: RETRIEVE
+  query: SELECT FROM 'FOLLOWDOCUMENT'.'RETRIEVE'
+  description: Consulta o estado e os marcadores de um documento já monitorado pela conta. Os campos disponíveis dependem
+    das fontes que já responderam.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ numérico monitorado, com ou sem máscara
+    required:
+    - documento
+    additionalProperties: true
+  billable: false
+  group: conta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/Monitoramento'
+    description: Estado de um monitoramento da própria conta. Uma fonte que ainda não respondeu pode não ter um contador
+      em state.
+- name: FOLLOWDOCUMENT.LIST
+  database: FOLLOWDOCUMENT
+  table: LIST
+  query: SELECT FROM 'FOLLOWDOCUMENT'.'LIST'
+  description: Lista os documentos monitorados pela conta. Para filtrar, informe os marcadores separados por vírgula.
+  inputSchema:
+    type: object
+    properties:
+      marker:
+        type: string
+        title: Marcadores separados por vírgula
+    required: []
+    additionalProperties: true
+  billable: false
+  group: conta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/ListaMonitoramentos'
+    description: Lista de monitoramentos da própria conta. O nome para exibição fica em config.name. Sem correspondências,
+      a lista é vazia.
+- name: FOLLOWDOCUMENT.HISTORY
+  database: FOLLOWDOCUMENT
+  table: HISTORY
+  query: SELECT FROM 'FOLLOWDOCUMENT'.'HISTORY'
+  description: Consulta o histórico de verificações e alertas de um monitoramento ativo da conta. As duas listas têm paginação
+    independente.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ numérico monitorado, com ou sem máscara
+      limit:
+        type: string
+        title: Itens por lista, de 1 a 50 (padrão 20)
+      before:
+        type: string
+        title: Cursor de verificações recebido em nextCursor
+      alertsBefore:
+        type: string
+        title: Cursor de alertas recebido em nextAlertCursor
+    required:
+    - documento
+    additionalProperties: true
+  billable: false
+  group: conta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/HistoricoMonitoramento'
+    description: Verificações e alertas do monitoramento. Reenvie nextCursor em before e nextAlertCursor em alertsBefore.
+      Um cursor nulo encerra a respectiva lista.
+- name: JUSBR.DOCUMENTO
+  database: JUSBR
+  table: DOCUMENTO
+  query: SELECT FROM 'JUSBR'.'DOCUMENTO'
+  description: Lista processos por CPF ou CNPJ com paginação por cursor.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ
+      cursor:
+        type: string
+        title: Cursor
+      size:
+        type: string
+        title: Tamanho
+      stream:
+        type: string
+        title: Streaming
+    required:
+    - documento
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/JusbrDocumento'
+- name: JUSBR.PROCESSO
+  database: JUSBR
+  table: PROCESSO
+  query: SELECT FROM 'JUSBR'.'PROCESSO'
+  description: Detalha o processo pelo número CNJ e lista as peças disponíveis.
+  inputSchema:
+    type: object
+    properties:
+      processo:
+        type: string
+        title: Número CNJ do processo
+    required:
+    - processo
+    additionalProperties: true
+  billable: false
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/JusbrProcesso'
+- name: JUSBR.SITUACAO
+  database: JUSBR
+  table: SITUACAO
+  query: SELECT FROM 'JUSBR'.'SITUACAO'
+  description: Consulta a situação atual de um processo pelo número CNJ.
+  inputSchema:
+    type: object
+    properties:
+      processo:
+        type: string
+        title: Número CNJ do processo
+    required:
+    - processo
+    additionalProperties: true
+  billable: false
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+    jsonSchema: '#/components/schemas/JusbrSituacao'
+- name: JUSBR.BINARIO
+  database: JUSBR
+  table: BINARIO
+  query: SELECT FROM 'JUSBR'.'BINARIO'
+  description: Baixa uma peça processual pelo número CNJ e identificador do documento.
+  inputSchema:
+    type: object
+    properties:
+      processo:
+        type: string
+        title: Número CNJ do processo
+      documento:
+        type: string
+        title: Identificador da peça processual
+      base64:
+        type: string
+        title: Retornar conteúdo em Base64
+    required:
+    - processo
+    - documento
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - '*/*'
+    - application/json
+    description: O tipo do arquivo varia. Confira o cabeçalho Content-Type, que pode vir como application/octet-stream.
+      Informe base64=TRUE para receber o arquivo em JSON.
+    jsonSchema: '#/components/schemas/ArquivoBase64'
+- name: PROCESSOSJURIDICOS.PROCESSOS
+  database: PROCESSOSJURIDICOS
+  table: PROCESSOS
+  query: SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSOS'
+  description: Lista processos por documento. Consulta em descontinuação. Prefira JUSBR.DOCUMENTO.
+  inputSchema:
+    type: object
+    properties:
+      documento:
+        type: string
+        title: CPF ou CNPJ
+    required:
+    - documento
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+- name: PROCESSOSJURIDICOS.PROCESSO
+  database: PROCESSOSJURIDICOS
+  table: PROCESSO
+  query: SELECT FROM 'PROCESSOSJURIDICOS'.'PROCESSO'
+  description: Consulta movimentações de um processo pelo número CNJ.
+  inputSchema:
+    type: object
+    properties:
+      processo:
+        type: string
+        title: Número CNJ do processo
+    required:
+    - processo
+    additionalProperties: true
+  billable: true
+  group: consulta
+  response:
+    mediaTypes:
+    - application/json
+x-credithub-sources:
+  CONSULTASIMPLES: Consulta Simples de CPF ou CNPJ
+  FOLLOWDOCUMENT: Monitoramento de documentos
+  JUSBR: Processos judiciais e seus documentos
+  NOTICIAS: Histórico de notícias de empresas
+  PROCESSOSJURIDICOS: Partes e movimentações processuais
+  PROTESTOS: Protestos e restrições de crédito
+  RECEITADADOSABERTOS: Dados abertos da Receita Federal
+  RFB: Situação e histórico cadastral na Receita Federal

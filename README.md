@@ -1,168 +1,124 @@
-## Documentação da API de Consulta Simples JSON PJ/PF CreditHub 🚀
+# CreditHub · Consulta Simples de CPF e CNPJ
 
-A API de Consulta de CNPJ/CPF CreditHub é a ferramenta ideal para obter informações detalhadas e atualizadas sobre empresas (CNPJ) e pessoas físicas (CPF) no Brasil. 💼 Com ela, você pode integrar dados relevantes aos seus sistemas e tomar decisões mais assertivas. 🎯
+Consulte um documento, acompanhe as fontes em segundo plano e incorpore os resultados ao seu sistema. Cada fonte pode responder em um momento diferente. A primeira resposta pode conter apenas parte dos dados.
 
-## Índice
+**[OpenAPI da Consulta Simples em JSON](https://docs.credithub.com.br/simples.json)** · [YAML da versão 1.0.0](swagger.yaml) · [Catálogo de consultas](https://docs.credithub.com.br/) · [Versões e SHA-256](https://docs.credithub.com.br/releases.json)
 
-1.  **Introdução**
-    - O que é a API CreditHub?
-    - Para que serve?
-    - Quem pode usar?
-    - Benefícios
-2.  **Como utilizar**
-    - Autenticação
-    - Endpoint
-    - Método
-    - Parâmetros
-    - Parâmetros Adicionais
-    - Cabeçalhos (Headers)
-    - Exemplos de Requisição
-    - Formato de Resposta
-    - Campos da Resposta
-      - Campos Específicos para CNPJ
-      - Campos Específicos para CPF
-      - Campos Comuns para CNPJ e CPF
-    - PEFIN/REFIN Serasa (PF/PJ)
-      - Estrutura Geral
-      - Descrição dos Campos
-        - Dados Cadastrais (`user`)
-        - Pendências Financeiras (`bello`)
-        - Resumo das Pendências
-    - PEFIN/REFIN Boa Vista (PF/PJ)
-      - Estrutura Geral
-      - Campos Principais
-      - Detalhes dos Campos em `dadosCadastrais`
-      - Detalhes dos Campos em `spc`
-    - Consulta Veículos
-      - Estrutura JSON de Veículos
-      - Descrição dos Campos
-      - Observações
+## Consultas complementares
 
-### 1. Introdução
+Escolha o que deseja acrescentar à análise. Estas três consultas têm comandos próprios. Envie apenas as que sua integração precisa.
 
-**O que é a API CreditHub?** 🤔
+| Guia | Quando usar | Resultado |
+|---|---|---|
+| [Notícias](API-Consultas-Complementares.md#noticias) | Recuperar uma pesquisa registrada para o CNPJ na conta ou acompanhar uma execução pelo `snapshotId`. | JSON com estado, resumo, fontes e evidências. |
+| [Empresas Similares](API-Consultas-Complementares.md#empresas-similares) | Comparar um CNPJ já liberado pela Consulta Simples com outros estabelecimentos do mesmo CNAE e município. | XML com até seis empresas ativas. |
+| [Histórico na Receita Federal](API-Consultas-Complementares.md#historico-na-receita-federal) | Investigar mudanças cadastrais e vínculos societários de um CNPJ ou de um CPF acompanhado do nome completo. | XML com resumo, sócios, eventos e períodos disponíveis. |
 
-A API CreditHub é uma interface de programação de aplicações (API) que permite consultar informações sobre empresas e pessoas físicas no Brasil. Ela fornece dados como razão social, nome fantasia, endereço, situação cadastral, entre outros.💼
+Outros guias incluem [processos judiciais](API-Processos-Juridicos.md), [histórico de protestos](PROTESTO.HISTORY.MD), [Monitore](API-Monitore.md) e [perguntas frequentes](FAQ.md).
 
-**Para que serve?** 🔍
+## Como começar
 
-A API CreditHub é útil para diversas finalidades, como:
+1. Solicite a credencial pelo e-mail [contato@credithub.com.br](mailto:contato@credithub.com.br). Confira o acesso e os preços do plano para a consulta e os adicionais.
+2. No seu servidor, carregue a chave em `CREDITHUB_API_KEY` e o CPF ou CNPJ autorizado em `DOCUMENTO`. Preserve os zeros à esquerda. Use 11 ou 14 dígitos, sem pontuação.
+3. Escolha **uma** forma de iniciar a consulta. As duas alternativas abaixo acionam a mesma operação e podem consumir saldo. Não automatize novas tentativas em caso de falha de rede.
 
-**-> Análise de crédito:** Avalie a saúde financeira de empresas e pessoas físicas antes de conceder crédito.💰
-**-> Verificação de dados cadastrais:** Confirme a veracidade das informações fornecidas por clientes e parceiros.✅
-**-> Enriquecimento de cadastros:** Adicione informações relevantes aos seus cadastros de clientes e prospects.📊
-**-> Prevenção à fraude:** Identifique possíveis fraudes e reduza riscos.🛡️
-**-> Compliance:** Garanta o cumprimento de normas e regulamentações.⚖️
+### Consulta pelo servidor com autenticação Bearer
 
-**Quem pode usar?** 👥
-
-Qualquer pessoa ou empresa que precise de informações sobre CNPJs ou CPFs pode usar a API CreditHub. Desenvolvedores, analistas de crédito e compliance são alguns exemplos de usuários que podem se beneficiar desta ferramenta. 👨‍💻👩‍💼
-
-**Benefícios:** ✨
-
-**-> Dados atualizados:** A API acessa fontes oficiais e confiáveis, como a Receita Federal, para garantir a precisão e atualidade das informações. 🔄
-**-> Facilidade de integração:** A API é RESTful e retorna dados em formato JSON, facilitando a integração com seus sistemas existentes. 🤝
-**-> Flexibilidade:** Você pode consultar CNPJs e CPFs individualmente ou em lote, de acordo com suas necessidades. 🔀
-**-> Cobertura nacional:** A API abrange todo o território brasileiro, fornecendo informações sobre empresas e pessoas físicas de todos os estados. 🇧🇷
-**-> Suporte a consultas assíncronas:** A API oferece suporte a consultas assíncronas, permitindo que você receba notificações quando os resultados da consulta estiverem prontos. 🔔
-
-### 2. Como utilizar 🛠️
-
-Devido à natureza assíncrona da consulta, a cada requisição à URL, novos dados podem estar disponíveis. Para receber atualizações contínuas sobre o status da consulta e obter os dados completos assim que estiverem prontos, utilize o parâmetro opcional `callback`. 🔄 Ao fornecer uma URL válida como valor para callback, você receberá uma notificação nessa URL assim que a consulta for concluída ou houverem novas informações relevantes.📬
-
-### Autenticação 🔐
-
-Para utilizar a API CreditHub, você precisa de uma chave de API. 🔑
-
-**Como obter sua chave de API:**
-
-**1.** Para obter sua chave de API, entre em contato com nossa equipe comercial através do e-mail contato@credithub.com.br. 🤝
-**2.** Nossa equipe irá auxiliá-lo no processo de aquisição da chave e fornecer todas as informações necessárias para começar a utilizar a API CreditHub. 📧
-
-**Importante:** Mantenha sua chave de API em segurança, pois ela é a sua credencial de acesso à API CreditHub. 🔒
-
-### Endpoint
-
-```
-https://irql.credithub.com.br/simples/SUA_API_KEY/CNPJ_OU_CPF_A_SER_PESQUISADO
-```
-
-### Método
-
-```
-GET
-```
-
-### Parâmetros
-
-- `SUA_API_KEY` (obrigatório): Sua chave de API fornecida pelo CreditHub.
-- `CNPJ_OU_CPF_A_SER_PESQUISADO` (obrigatório): O número de CNPJ da empresa ou CPF da pessoa a ser pesquisado.
-
-### Parâmetros Adicionais
-
-- `serasa=ture` (opcional): retorna informações de PEFIN/REFIN Serasa;
-- `boavista=true` retorna informações de PEFIN/REFIN Boa Vista.
-- `veiculos` (opcional): Se definido como `true`, retorna informações sobre veículos.
-- `callback` (opcional): URL que receberá os JSONs com os dados atualizados (notificações de andamento da consulta).
-
-### Cabeçalhos (Headers)
-
-- `Content-Type: application/json` (opcional): Indica que a resposta esperada é em formato JSON.
-
-### Exemplos de Requisição
-
-**cURL:**
+O exemplo envia o comando no parâmetro de URL `q`. O documento e os parâmetros opcionais ficam no corpo do formulário. O cURL codifica os campos com `--url-query` e `--data-urlencode`.
 
 ```bash
-curl --location 'https://irql.credithub.com.br/simples/SUA_CHAVE_DE_API/12345678000199' \
---header 'Content-Type: application/json'
+curl --silent --show-error --fail-with-body \
+  'https://irql.credithub.com.br/' \
+  --header "Authorization: Bearer ${CREDITHUB_API_KEY:?}" \
+  --url-query "q=SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT'" \
+  --data-urlencode "documento=${DOCUMENTO:?}" \
+  --data-urlencode 'async=true'
 ```
 
-**JavaScript (usando fetch):**
+Com `async=true`, a primeira coleta de protestos ainda ocorre durante a requisição. As demais fontes continuam em segundo plano. Verifique `completed` e os estados das fontes mesmo quando receber HTTP 200.
+
+<a id="endpoint"></a>
+### Rota GET de compatibilidade
+
+```http
+GET /simples/{SUA_API_KEY}/{CNPJ_OU_CPF_A_SER_PESQUISADO}?async=true HTTP/1.1
+Host: irql.credithub.com.br
+```
+
+A chave e o documento ficam no caminho dessa rota. Use-a apenas no servidor e oculte a URL nos registros do cliente HTTP e dos intermediários. Prefira a chamada com Bearer em integrações novas.
+
+### Parâmetros adicionais
+
+| Campo | Uso |
+|---|---|
+| `async=true` | Receber o retorno inicial sem esperar pelas demais fontes. |
+| `callback` | URL HTTPS própria para receber notificações JSON via POST. Uma nova URL substitui a anterior na consulta do mesmo dia. Omitir o campo preserva a configuração. |
+| `refin` ou `serasa` | Ativar o complemento REFIN. Use um nome por vez. |
+| `pefin` ou `boavista` | Ativar o complemento PEFIN. Use um nome por vez. |
+| `veiculos=true` | Solicitar informações de veículos. |
+| `score` ou `scoreSerasa` | Solicitar Score Serasa. |
+| `scoreBoaVista=true` | Solicitar Score Boa Vista. |
+
+Use `true` para solicitar o adicional desejado. A disponibilidade e a cobrança dependem do plano. Não inclua credenciais em URLs de notificação.
+
+### Acompanhar sem iniciar nova coleta
+
+Para consultar o andamento, use `DIAGNOSTICO` com o mesmo documento. Essa leitura não gera nova cobrança. Se precisar consultar uma data específica, acrescente o campo `date` no formato `AAAA-MM-DD`. Sem data, a API procura a consulta de hoje e depois a mais recente. Confirme que o retorno corresponde à consulta que você está acompanhando.
+
+```bash
+curl --silent --show-error --fail-with-body \
+  'https://irql.credithub.com.br/' \
+  --header "Authorization: Bearer ${CREDITHUB_API_KEY:?}" \
+  --url-query "q=SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'" \
+  --data-urlencode "documento=${DOCUMENTO:?}"
+```
+
+Use intervalos crescentes e limite de tentativas. O diagnóstico informa o estado das fontes. Para incorporar os dados, processe as notificações ou leia a consulta atualizada da mesma conta e dia. Repetir `DOCUMENT` pode provocar nova tentativa de coleta de protestos ou incluir adicionais. Uma consulta em outro dia pode gerar novo consumo.
+
+### Exemplo de integração em JavaScript
+
+Este exemplo de servidor consulta **apenas o andamento** e evita registrar o corpo ou as credenciais.
 
 ```javascript
-fetch("https://irql.credithub.com.br/simples/SUA_CHAVE_DE_API/12345678000199", {
-  method: "GET",
-  headers: {
-    "Content-Type": "application/json",
-  },
-})
-  .then((response) => {
-    if (!response.ok) {
-      throw new Error("Erro na requisição");
-    }
-    return response.json();
-  })
-  .then((data) => {
-    console.log(data); // Dados da consulta em JSON
-  })
-  .catch((error) => {
-    console.error("Erro:", error);
+async function consultarAndamento(documento, chave) {
+  const url = new URL("https://irql.credithub.com.br/");
+  url.searchParams.set("q", "SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'");
+  const resposta = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + chave },
+    body: new URLSearchParams({ documento }),
+    redirect: "error"
   });
-```
-
-### Formato de Resposta
-
-**Em Caso de Sucesso (JSON):**
-
-```json
-{
-  "data": {
-    // ... (campos da consulta, como cnpj, capitalSocial, razaoSocial, etc.)
+  const tipo = resposta.headers.get("content-type") || "";
+  if (!resposta.ok || !tipo.includes("application/json")) {
+    throw new Error("Confira o retorno da API. HTTP " + resposta.status);
   }
+  const { completed, fontes, pendentes } = await resposta.json();
+  return { completed, fontes, pendentes };
 }
 ```
 
-**Em Caso de Erro (XML):**
+### Formato de resposta
+
+O trecho de uma resposta parcial de Consulta Simples pode conter apenas alguns campos em `data`.
+
+```json
+{
+  "completed": false,
+  "data": { "razaoSocial": "Empresa de exemplo" }
+}
+```
+
+`completed=true` significa que não há processamento pendente. Ainda pode haver fonte indisponível ou dado histórico. Confira os avisos antes de usar o resultado. Um campo ausente não equivale a zero.
+
+Erros podem vir em XML mesmo quando a resposta de sucesso é JSON. Confira o código HTTP, o `Content-Type` e a exceção em `header/exception`.
 
 ```xml
 <BPQL>
-    <header>
-        <description>Internal Server Error</description>
-        <date-time>04/07/2024 12:37:38</date-time>
-        <exception id="GENERICO" code="0" source="GENERICO">É necessário uma chave de acesso</exception>
-    </header>
-    <body/>
+  <header>
+    <exception id="GENERICO" code="0" source="GENERICO">É necessário uma chave de acesso</exception>
+  </header>
+  <body/>
 </BPQL>
 ```
 
@@ -232,10 +188,10 @@ fetch("https://irql.credithub.com.br/simples/SUA_CHAVE_DE_API/12345678000199", {
 - `ccf`: Informações sobre Cheques sem Fundo (CCF).
 - `rfb`: Informações adicionais da Receita Federal.
 - `protestos`: Registro de protestos.
-- `processos`: Processos judiciais no **formato JUSBR** — envelope `{ total, content: [...] }` (mesmo retorno de `JUSBR.DOCUMENTO`). O contador `pdpj` traz a quantidade. Veja [API-Processos-Juridicos.md](API-Processos-Juridicos.md).
+- `data.processos[]` contém os processos retornados na Consulta Simples. Confira os totais em `data.processosResumo`. Veja o [guia de processos judiciais](API-Processos-Juridicos.md).
 - `veiculos`: Veja documentação nas seções abaixo (se solicitado via parâmetro `veiculos`).
 - `pefin|refin`: Veja documentação nas seções **PEFIN/REFIN Serasa** e **PEFIN/REFIN Boa Vista** (se solicitado via parâmetro `pefin|refin`).
-- `completed`: Indica que todas as consultas foram concluídas
+- `completed` indica se ainda há processamento pendente. Acompanhe os estados das fontes pelo diagnóstico.
 
 # PEFIN/REFIN Serasa
 

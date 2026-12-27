@@ -1,74 +1,48 @@
-# FAQ
+# Dúvidas sobre a Consulta Simples
 
-### O que acontece se eu realizar a primeira consulta sem o parâmetro CALLBACK?
-Se a primeira consulta for enviada sem o parâmetro CALLBACK, todas as consultas subsequentes realizadas no mesmo dia, para o mesmo CPF ou CNPJ, não retornarão no ENDPOINT. O retorno estará disponível apenas no JSON recebido via HTTP.
+## Onde encontro Notícias, Empresas Similares e Histórico na Receita Federal?
 
-Para verificar se o CALLBACK foi ignorado (evitando uma nova tarifação), consulte o campo `.config.callback` no JSON. Caso esse campo esteja vazio, significa que o CALLBACK não foi enviado na primeira consulta.
+Use os [três comandos complementares](API-Consultas-Complementares.md) no mesmo servidor da API. Notícias lê pesquisas disponíveis na conta. Empresas Similares requer a liberação do CNPJ. Histórico na Receita Federal usa o CNPJ ou o CPF acompanhado do nome completo. Cada operação retorna uma resposta independente.
 
-### Como posso testar o CALLBACK em ambiente de desenvolvimento?
-Recomendamos o uso de ferramentas como [webhook.site](https://webhook.site) para testar o funcionamento do CALLBACK. Essa ferramenta permite monitorar o envio das notificações e validar se o ENDPOINT está configurado corretamente.
+## Como testar a integração sem adquirir uma consulta?
 
-### O CALLBACK será acionado somente no dia da consulta?
-Sim, o CALLBACK será acionado apenas uma vez, no dia da consulta. Se você realizar novas consultas para o mesmo CPF ou CNPJ no mesmo dia, a resposta estará disponível diretamente no retorno HTTP, sem nova tarifação.
+Use os exemplos sintéticos do [OpenAPI](swagger.yaml) e simule as notificações em um receptor local. Teste atualizações repetidas, fora de ordem e com fontes indisponíveis. Não encaminhe dados de clientes a receptores de teste de terceiros.
 
-### Posso demorar para receber um CALLBACK?
-Sim, pode haver atrasos no recebimento do CALLBACK. Isso pode ocorrer devido a fatores externos ao CreditHub, como atrasos nos tribunais, cartórios ou outros serviços integrados ao nosso HUB de crédito. No entanto, você receberá o resultado ao longo do dia, assim que a informação estiver disponível. 
 
-Caso a informação não fique disponível no mesmo dia, ela não será retornada no dia seguinte. Será necessário realizar uma nova consulta.
+## Como iniciar a consulta?
 
-### Como sei se uma consulta de uma informação não foi realizada?
-Se uma informação não foi obtida, o JSON de retorno não terá o campo correspondente àquela informação. Isso indica que a consulta ainda está pendente ou não foi processada.
+Envie a operação `SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT'` com `documento` e, para acompanhar as atualizações, `async=true`. Use o cabeçalho de autorização no endpoint BPQL. A forma de compatibilidade `GET /simples/{apiKey}/{documento}` leva a credencial na URL. Evite registrá-la ou copiá-la em mensagens.
 
-### Se o usuário desejar realizar a mesma consulta no mesmo dia, como proceder para evitar nova tarifação?
-Basta realizar a consulta normalmente. Se for no mesmo dia e para o mesmo CPF ou CNPJ, o sistema retornará o resultado diretamente no JSON via HTTP, sem acionar o CALLBACK e sem aplicar uma nova tarifação.
+## Quando os dados ficam prontos?
 
-### O que significa este trecho no retorno da consulta?
+A primeira tentativa de obter os protestos acontece na própria requisição, mesmo com `async=true`. Essa opção dispensa a espera pelas demais fontes. A resposta inicial pode trazer apenas alguns blocos. Consulte `SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'` com o mesmo `documento` para conferir as pendências sem iniciar nova coleta. Para obter os dados atualizados, leia a Consulta Simples do mesmo dia ou processe as notificações recebidas.
 
-```json
-"push": {
-    "DatabaseFollowDocumentConsultaSimplesRFB": "674df921d49154afc00817d4",
-    ...
-}
-```
+## Posso mudar o destino das notificações?
 
-#### Qual é o uso desses campos?
+Sim. Envie o parâmetro `callback` com uma URL pública de sua organização, de preferência HTTPS. Uma nova chamada para a mesma conta, documento e dia pode atualizar o destino. Omitir o parâmetro mantém a configuração anterior. Uma mudança de destino não garante o reenvio de notificações anteriores.
 
-Esses campos são internos do CreditHub e são utilizados exclusivamente para depuração das consultas em nosso sistema. Eles ajudam nossa equipe a verificar o estado da consulta e identificar possíveis problemas.
+## Quantas notificações vou receber?
 
-Por exemplo, com base em um ID como 674df921d49154afc00817d4, podemos depurar utilizando nossa interface interna:
+Seu endpoint pode receber vários envios por POST com conteúdo JSON. Os envios acompanham o trabalho das fontes e podem ocorrer em paralelo. Não dependa da ordem de chegada nem de uma entrega única. Aceite duplicatas e preserve os dados mais completos. Se necessário, confira o diagnóstico antes de atualizar o estado final.
 
-https://irql.credithub.com.br/?q=SELECT%20FROM%20%27PUSH%27.%27DELETEDJOB%27&id=674df921d49154afc00817d4&apiKey=********
+## O que significa completed?
 
-Com isso, conseguimos saber qual máquina processou a consulta, entre outras informações técnicas.
+O valor `false` indica processamento pendente. O valor `true` também pode aparecer quando alguma fonte falhou ou a coleta usou uma cópia anterior. Consulte os estados de cada fonte e os avisos de restrição. Um campo ausente ou zero isolado não comprova que não existem registros.
 
-#### Preciso me preocupar com esses campos?
+## Repetir a chamada altera a consulta?
 
-Não. A Consulta Simples foi projetada para lidar com toda essa complexidade, para que você receba o resultado de maneira direta e eficiente. Não é necessário se preocupar com esses detalhes técnicos. Caso queira salvar esses IDs, você poderá ter um suporte técnico mais rápido em caso de falhas.
+A Consulta Simples aproveita a consulta da mesma conta, documento e dia. Uma nova chamada pode repetir a coleta de protestos quando houve falha ou uso de cópia anterior. Também pode contratar complementos. Para verificar apenas o andamento, use o diagnóstico.
 
-### O CALLBACK pode ser usado para forçar uma nova consulta no mesmo dia?
-Não. A chave para identificar a consulta é composta pela **APIKEY**, o dia da consulta e o documento consultado. Mesmo que você envie um CALLBACK diferente, ele será ignorado. Apenas o primeiro CALLBACK enviado será considerado válido.
+## Onde encontro os processos?
 
-### Por que recebo o CALLBACK mais de uma vez?
+Na Consulta Simples, percorra `data.processos[]`. O total encontrado aparece em `data.processosResumo.totalEncontrados`. A contagem de ocorrências consideradas nos indicadores, `data.processosResumo.ocorrenciasConsideradas`, exclui processos arquivados ou suspensos. Uma situação não confirmada permanece na contagem.
 
-O CreditHub funciona como um HUB de crédito, integrando informações de diversas fontes, como tribunais, cartórios e outros sistemas. Para facilitar sua experiência, centralizamos todas essas informações e entregamos para você, eliminando a necessidade de consultar cada fonte individualmente.
+Na consulta direta `JUSBR.DOCUMENTO`, percorra `content[]`. Se `paginacao.proximoCursor` estiver disponível, repita com o mesmo documento e o cursor recebido. O valor de `size` vai de 1 a 100 e o padrão é 100.
 
-Por conta disso, é possível que você receba múltiplos CALLBACKs para uma mesma consulta, à medida que novas informações são agregadas ao longo do dia. É importante salientar que em 99.9% dos casos elas retornam em menos de 1 minuto.
+## Como consultar a situação ou abrir uma peça?
 
-### Como saber qual é o retorno definitivo?
+Use `JUSBR.SITUACAO` para ler a situação de um número CNJ. Para os detalhes, use `JUSBR.PROCESSO`. A resposta pode vir como um processo, uma lista ou uma coleção em `content`. Confira `tramitacaoAtual.documentos` quando presente. Em `JUSBR.BINARIO`, informe `processo` e o identificador da peça em `documento`. Verifique o tipo de conteúdo ao baixar o arquivo ou informe `base64=TRUE` para receber o arquivo codificado em JSON.
 
-O retorno definitivo, normalmente, será o último enviado no dia da consulta. Ele consolida todas as informações disponíveis até aquele momento. Recomendamos sempre verificar o campo **`.status`** ou outro identificador no JSON, que pode indicar se a consulta foi concluída ou ainda está em processamento.
+## Minha aplicação deve interpretar o campo `push`?
 
-### O que devo fazer ao receber múltiplos CALLBACKs?
-
-Sua aplicação deve estar preparada para lidar com esses retornos. É importante tratar os CALLBACKs como incrementais, sempre substituindo as informações anteriores pelas mais recentes até o encerramento da consulta no dia.
-
-Se precisar de ajuda para implementar essa lógica, entre em contato com nossa equipe! 😊
-
-### O CALLBACK é enviado antes ou depois da resposta HTTP?
-Se você optar por usar o CALLBACK, ele será enviado antes mesmo da resposta HTTP. Isso permite que os dados sejam renderizados à medida que ficam disponíveis, proporcionando uma interação mais dinâmica.
-
-### O que acontece se o retorno indicar `"completed": false`?
-Caso o CALLBACK retorne `"completed": false`, ele continuará enviando as informações restantes assim que forem obtidas. Alternativamente, você pode realizar uma nova requisição HTTP após alguns instantes para buscar os dados mais atualizados.
-
-### Qual é a melhor abordagem para fornecer uma boa experiência ao usuário?
-Depende da experiência que você deseja oferecer. Muitos usuários preferem uma experiência instantânea, onde os dados são entregues gradualmente pelo CALLBACK à medida que ficam disponíveis. Isso pode ser mais eficiente e agradável do que aguardar por uma única resposta HTTP consolidada.
+Não dependa dos identificadores internos desse campo. Para acompanhar a execução, use `completed`, `fontes` e `pendentes` no diagnóstico. Para confirmar o recebimento de notificações, registre o processamento no seu receptor sem armazenar o corpo em logs.
