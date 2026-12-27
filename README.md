@@ -1,6 +1,6 @@
 # Consulta Simples do CreditHub
 
-Consulte um CPF ou CNPJ pelo seu servidor com `GET /{documento}`. A versão `3.0.0` usa autenticação Bearer. A consulta e os complementos podem consumir franquia ou gerar cobrança conforme o seu contrato.
+Consulte um CPF ou CNPJ pelo seu servidor com `GET /simples/{documento}`. A versão `3.0.0` usa autenticação Bearer. A consulta e os complementos podem consumir franquia ou gerar cobrança conforme o seu contrato.
 
 [Guia online](https://docs.credithub.com.br/) · [Especificação YAML](./swagger.yaml) · [Perguntas frequentes](./FAQ.md)
 
@@ -13,7 +13,7 @@ Para fixar a versão da integração, use o [contrato 3.0.0](https://docs.credit
 ## Fazer uma consulta
 
 ```http
-GET /{documento} HTTP/1.1
+GET /simples/{documento} HTTP/1.1
 Host: irql.credithub.com.br
 Authorization: Bearer <CHAVE_DA_CONTA>
 Accept: application/json
@@ -39,7 +39,7 @@ if retorno=$(curl --disable --silent --show-error --fail \
   --variable '%CREDITHUB_API_KEY' --variable '%DOCUMENTO' \
   --expand-header 'Authorization: Bearer {{CREDITHUB_API_KEY}}' \
   --header 'Accept: application/json' \
-  --expand-url 'https://irql.credithub.com.br/{{DOCUMENTO}}?async=true' \
+  --expand-url 'https://irql.credithub.com.br/simples/{{DOCUMENTO}}?async=true' \
   --output "$arquivo" --write-out '%{http_code} %{content_type}') &&
   [[ $retorno == '200 application/json' || $retorno == '200 application/json;'* ]]; then
   printf 'Resposta salva em %s\n' "$arquivo"
@@ -63,7 +63,7 @@ async function consultarDocumento(documento) {
     throw new Error("Informe um CPF ou CNPJ numérico sem pontuação.");
   }
 
-  const url = new URL("/" + documento, "https://irql.credithub.com.br");
+  const url = new URL("/simples/" + documento, "https://irql.credithub.com.br");
   url.searchParams.set("async", "true");
   if (process.env.CREDITHUB_CALLBACK_URL) {
     const destino = new URL(process.env.CREDITHUB_CALLBACK_URL);

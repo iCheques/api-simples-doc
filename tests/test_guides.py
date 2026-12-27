@@ -9,7 +9,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-PATH = "/{documento}"
+PATH = "/simples/{documento}"
 BASE = "https://irql.credithub.com.br"
 VERSION = "3.0.0"
 SPEC = yaml.safe_load((ROOT / "swagger.yaml").read_text(encoding="utf-8"))
@@ -75,6 +75,7 @@ class ConsultaSimples(unittest.TestCase):
         for name in guides:
             text = (ROOT / name).read_text(encoding="utf-8")
             self.check_public_text(text, name)
+            self.assertEqual(set(re.findall(r"\bGET (/[^?\s\x60]+)", text)), {PATH})
             for term in ("GET " + PATH, "Host: irql.credithub.com.br", "Authorization: Bearer <CHAVE_DA_CONTA>",
                          VERSION, "zeros à esquerda", "sem pontuação"):
                 self.assertIn(term, text)
@@ -88,7 +89,8 @@ class ConsultaSimples(unittest.TestCase):
         # Never include rejected content in public CI logs.
         forbidden = re.compile(
             r"select|bpql|(?:from|into)\s+['\x22]|x-credithub-|/mcp\b|/graphql|/swagger\.json|"
-            r"/simples/|SUA_API_KEY|CNPJ_OU_CPF_A_SER_PESQUISADO|[?&](?:api_?key|token|q)=|"
+            r"(?<!/simples)/\{+documento\}+|/simples/[^/?\s'\x22]+/|"
+            r"SUA_API_KEY|CNPJ_OU_CPF_A_SER_PESQUISADO|[?&](?:api_?key|token|q)=|"
             r"\b(?:post|put|patch|delete)\s+/|Authorization:\s*Basic\b", re.I)
         for _ in range(3):
             if forbidden.search(text) or re.search(r"(?<!\d)\d{11}(?:\d{3})?(?!\d)", text):
@@ -96,7 +98,7 @@ class ConsultaSimples(unittest.TestCase):
             text = html.unescape(unquote(text))
 
     def test_rejects_encoded_keywords(self):
-        for text in ("%53e%4Cect", "%2553e%254Cect", "&#83;eLeCt", "%2fsimples%2f", "?api%4Bey="):
+        for text in ("%53e%4Cect", "%2553e%254Cect", "&#83;eLeCt", "%2fsimples%2fx%2fy", "%2f%7Bdocumento%7D", "?api%4Bey="):
             with self.assertRaises(AssertionError):
                 self.check_public_text(text, "test")
 
@@ -125,7 +127,7 @@ const consultar = vm.runInNewContext(source + "\nconsultarDocumento", {
     assert.equal(await consultar(documento), result);
     const {url, options} = calls.at(-1);
     assert.equal(url.origin, "https://irql.credithub.com.br");
-    assert.equal(url.pathname, "/" + documento);
+    assert.equal(url.pathname, "/simples/" + documento);
     assert.deepEqual([...url.searchParams.keys()], n === 11 ? ["async"] : ["async", "callback"]);
     assert.equal(url.searchParams.get("async"), "true");
     assert.equal(url.searchParams.get("callback"), env.CREDITHUB_CALLBACK_URL || null);
@@ -183,7 +185,7 @@ rm() { [[ "$*" == "-f -- example-output" ]]; }
             self.assertEqual(args[args.index("--proto") + 1], "=https")
             self.assertEqual(args[args.index("--expand-header") + 1],
                              "Authorization: Bearer {{CREDITHUB_API_KEY}}")
-            self.assertEqual(args[args.index("--expand-url") + 1], BASE + "/{{DOCUMENTO}}?async=true")
+            self.assertEqual(args[args.index("--expand-url") + 1], BASE + "/simples/{{DOCUMENTO}}?async=true")
             self.assertIn("%CREDITHUB_API_KEY", args)
             self.assertIn("%DOCUMENTO", args)
             self.assertNotIn("--location", args)

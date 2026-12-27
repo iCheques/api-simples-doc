@@ -7,7 +7,7 @@ info:
 servers:
 - url: https://irql.credithub.com.br
 paths:
-  /{documento}:
+  /simples/{documento}:
     get:
       operationId: consultarDocumentoSimples
       summary: Consultar CPF ou CNPJ

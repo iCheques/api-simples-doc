@@ -7,7 +7,7 @@
 Na versão `3.0.0`, faça uma requisição HTTPS a partir do seu servidor. Envie a chave no cabeçalho `Authorization`.
 
 ```http
-GET /{documento}?async=true HTTP/1.1
+GET /simples/{documento}?async=true HTTP/1.1
 Host: irql.credithub.com.br
 Authorization: Bearer <CHAVE_DA_CONTA>
 Accept: application/json
