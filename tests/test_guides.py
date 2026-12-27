@@ -1,6 +1,9 @@
 """Verify the one public integration without sending a request."""
 from pathlib import Path
+import html
+import json
 import re
+from urllib.parse import unquote
 import unittest
 import yaml
 
@@ -27,8 +30,21 @@ class ConsultaSimples(unittest.TestCase):
         self.assertIn("GET " + PATH, (ROOT / "README.md").read_text(encoding="utf-8"))
         for name in guides | {"swagger.yaml"}:
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertNotRegex(text, r"(?i)\b(?:BPQL|FROM\s+['\x22]|INTO\s+['\x22])|x-credithub-|/mcp\b")
-            self.assertNotRegex(text, r"\b\d{11}(?:\d{3})?\b")
+            self.check_public_text(text, name)
+        self.check_public_text(json.dumps(SPEC, ensure_ascii=False), "parsed YAML")
+
+    def check_public_text(self, text, name):
+        # Examine the decoded document too. Avoid reproducing rejected text in public CI logs.
+        forbidden = re.compile(r"select|bpql|(?:from|into)\s+['\x22]|x-credithub-|/mcp\b|/graphql|/swagger\.json", re.I)
+        for _ in range(3):
+            if forbidden.search(text) or re.search(r"(?<!\d)\d{11}(?:\d{3})?(?!\d)", text):
+                self.fail(f"Unexpected content in {name}")
+            text = html.unescape(unquote(text))
+
+    def test_rejects_encoded_keywords(self):
+        for text in ("%53e%4Cect", "%2553e%254Cect", "&#83;eLeCt"):
+            with self.assertRaises(AssertionError):
+                self.check_public_text(text, "test")
 
 
 if __name__ == "__main__":
