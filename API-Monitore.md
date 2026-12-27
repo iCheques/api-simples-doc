@@ -10,7 +10,6 @@ O **Monitore** é um serviço de monitoramento contínuo de documentos (CPF/CNPJ
 | **Protestos** | Quantidade de protestos registrados |
 | **CCF (Cheques sem Fundo)** | Ocorrências no Cadastro de Emitentes de Cheques sem Fundos |
 | **Processos Judiciais** | Quantidade de processos judiciais |
-| **Liminares** | Existência de liminares |
 
 Quando há alteração no status monitorado, o sistema dispara alertas automaticamente.
 
@@ -144,7 +143,7 @@ curl -X POST "https://irql.credithub.com.br" \
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
 | `socios` | int | Quantidade de sócios (apenas CNPJ) |
-| `capitalSocial` | int | Capital social em centavos (apenas CNPJ) |
+| `capitalSocial` | int | Capital social informado como inteiro para CNPJ. Confirme a unidade antes de realizar cálculos. |
 | `protestos` | int | Quantidade total de protestos |
 | `ccf` | int | Quantidade de ocorrências de cheques sem fundo |
 | `pdpj` | int | Quantidade de processos judiciais |
@@ -159,7 +158,7 @@ O sistema adiciona marcadores automaticamente conforme as consultas:
 | `has-protesto` | Possui protestos registrados |
 | `has-ccf` | Possui ocorrências no CCF |
 | `has-pdpj` | Possui processos judiciais |
-| `liminar` | Possui liminares |
+| `liminar` | Marcador legado, sem atualização ativa. |
 
 ---
 

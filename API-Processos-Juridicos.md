@@ -29,7 +29,7 @@ Documentação completa, autoexplicativa e segura com exemplos **mockados**.
 | Serviço | O que oferece para processos |
 |---------|------------------------------|
 | **`JUSBR.DOCUMENTO`** | Formato canônico — use em integrações diretas |
-| **Consulta Simples** | Campo `processos` com envelope JUSBR `{ total, content }` + contador `pdpj` |
+| **Consulta Simples** | Lista em `data.processos[]` e totais em `data.processosResumo` |
 | **Monitore** | Apenas **contagem** de processos (`pdpj`). Veja [API-Monitore.md](API-Monitore.md) |
 
 ---
@@ -384,27 +384,31 @@ curl -X POST "https://irql.credithub.com.br" \
 
 ## 4. Consulta Simples — campo `processos`
 
-Na **Consulta Simples** assíncrona, o campo `processos` segue o **mesmo envelope JUSBR** retornado por `JUSBR.DOCUMENTO`:
+Em uma resposta da Consulta Simples, percorra a lista em `data.processos[]`. A consulta direta `JUSBR.DOCUMENTO` usa `content[]`. Confira qual operação o seu cliente chamou antes de interpretar o resultado.
+
+Trecho ilustrativo de uma consulta sem processos retornados.
 
 ```json
 {
   "data": {
-    "processos": {
-      "total": 1,
-      "content": [ ... ]
-    },
-    "pdpj": 1
-  }
+    "processos": [],
+    "processosResumo": {
+      "totalEncontrados": 0,
+      "ocorrenciasConsideradas": 0
+    }
+  },
+  "state": { "pdpj": 0 }
 }
 ```
 
 | Campo | Descrição |
-|-------|-----------|
-| `processos.total` | Quantidade de processos |
-| `processos.content` | Array no formato JUSBR (igual a `JUSBR.DOCUMENTO`) |
-| `pdpj` | Contador numérico de processos (também usado pelo Monitore) |
+|---|---|
+| `data.processos` | Lista dos processos disponíveis na consulta. |
+| `data.processosResumo.totalEncontrados` | Total informado pela fonte. |
+| `data.processosResumo.ocorrenciasConsideradas` | Quantidade considerada nos indicadores. Pode ser diferente do total encontrado. |
+| `state.pdpj` | Contador do estado, quando já disponibilizado pela fonte. |
 
-> Integrações que consumiam o formato achatado (`empresa[]`) na Consulta Simples **devem migrar** para interpretar `processos.content[]`.
+Um campo ausente durante o processamento não representa um total igual a zero. Confira o diagnóstico e os estados das fontes.
 
 ---
 
@@ -521,7 +525,7 @@ Retorna um **array** de movimentações no formato adaptado (legado):
 | Campo `updated_at` | `tramitacoes[0].ultimoMovimento.dataHora` |
 | `envolvidos_ultima_movimentacao` | `tramitacoes[0].partes` + `representantes` |
 | `PROCESSOSJURIDICOS.PROCESSO` (movimentações adaptadas) | `JUSBR.PROCESSO` → `tramitacaoAtual.movimentos` |
-| Consulta Simples `processos` achatado | Consulta Simples `processos.content[]` (JUSBR) |
+| Consulta Simples `processos` achatado | Consulta Simples `data.processos[]` e `data.processosResumo` |
 | `_warning` de diários oficiais | `_warning` de depreciação (somente em `PROCESSOSJURIDICOS.PROCESSOS`) |
 
 ---
@@ -614,7 +618,7 @@ curl -X POST "https://irql.credithub.com.br" \
 
 ## Versionamento
 
-- `v2.0.0` — Migração para formato JUSBR; depreciação de `PROCESSOSJURIDICOS.PROCESSOS`; Consulta Simples passa a entregar envelope JUSBR em `processos`.
+- `v2.0.0` — Migração para formato JUSBR; depreciação de `PROCESSOSJURIDICOS.PROCESSOS`.
 - `v1.0.0` — Versão anterior (formato achatado / Escavador).
 
 ---

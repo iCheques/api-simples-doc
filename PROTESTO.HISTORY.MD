@@ -155,7 +155,7 @@ print_r($data);
 
 ## Resposta esperada
 
-A resposta é um objeto JSON onde **cada chave** é o identificador único do protesto.
+Quando há registros, a resposta é um objeto JSON em que cada chave identifica um protesto. Uma lista vazia (`[]`) indica que a consulta não retornou registros. O histórico não comprova a situação atual de um título.
 Abaixo um exemplo totalmente **mockado**.
 
 ```json
@@ -207,6 +207,7 @@ Abaixo um exemplo totalmente **mockado**.
 | `temAnuencia`                   | boolean | Indica se houve anuência do credor para baixa.                  |
 | `nomeApresentante`              | string  | Nome do apresentante do protesto.                               |
 | `nomeCedente`                   | string  | Nome do cedente.                                                |
+| `firstSeen`                     | string  | Data da primeira observação, quando disponível.               |
 | `chave`                         | string  | Identificador único do protesto.                                |
 | `creation`                      | string  | Data de criação do registro no sistema, dd/MM/yyyy.             |
 | `custas`                        | number  | Valor de custas processuais.                                    |
