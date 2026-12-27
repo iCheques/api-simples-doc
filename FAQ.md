@@ -1,48 +1,47 @@
-# Dúvidas sobre a Consulta Simples
+# Perguntas frequentes sobre a Consulta Simples
 
-## Onde encontro Notícias, Empresas Similares e Histórico na Receita Federal?
+[Guia de integração](./README.md) · [Especificação YAML](./swagger.yaml) · [OpenAPI em JSON](https://docs.credithub.com.br/openapi.json)
 
-Use os [três comandos complementares](API-Consultas-Complementares.md) no mesmo servidor da API. Notícias lê pesquisas disponíveis na conta. Empresas Similares requer a liberação do CNPJ. Histórico na Receita Federal usa o CNPJ ou o CPF acompanhado do nome completo. Cada operação retorna uma resposta independente.
+## Qual endereço devo usar?
 
-## Como testar a integração sem adquirir uma consulta?
+Faça uma requisição HTTPS a partir do seu servidor.
 
-Use os exemplos sintéticos do [OpenAPI](swagger.yaml) e simule as notificações em um receptor local. Teste atualizações repetidas, fora de ordem e com fontes indisponíveis. Não encaminhe dados de clientes a receptores de teste de terceiros.
+```http
+GET /simples/{SUA_API_KEY}/{CNPJ_OU_CPF_A_SER_PESQUISADO}?async=true HTTP/1.1
+Host: irql.credithub.com.br
+Accept: application/json
+```
 
+Envie 11 dígitos para CPF ou 14 para CNPJ numérico, sem máscara. A chave e o documento ficam na URL. Não exponha a chamada no navegador, em mensagens de suporte ou nos registros de acesso.
 
-## Como iniciar a consulta?
+## Por que a primeira resposta demora mesmo com async=true?
 
-Envie a operação `SELECT FROM 'CONSULTASIMPLES'.'DOCUMENT'` com `documento` e, para acompanhar as atualizações, `async=true`. Use o cabeçalho de autorização no endpoint BPQL. A forma de compatibilidade `GET /simples/{apiKey}/{documento}` leva a credencial na URL. Evite registrá-la ou copiá-la em mensagens.
+A primeira tentativa de obter protestos ocorre durante a requisição. Com `async=true`, a API pode retornar antes da conclusão das demais fontes. Sem essa opção, há uma espera adicional, mas a resposta ainda pode ser parcial.
 
-## Quando os dados ficam prontos?
+## Como receber os dados que faltam?
 
-A primeira tentativa de obter os protestos acontece na própria requisição, mesmo com `async=true`. Essa opção dispensa a espera pelas demais fontes. A resposta inicial pode trazer apenas alguns blocos. Consulte `SELECT FROM 'CONSULTASIMPLES'.'DIAGNOSTICO'` com o mesmo `documento` para conferir as pendências sem iniciar nova coleta. Para obter os dados atualizados, leia a Consulta Simples do mesmo dia ou processe as notificações recebidas.
+Informe `callback` com uma URL HTTPS pública sob controle da sua organização. Seu receptor deve aceitar notificações por POST com JSON. Use a codificação de parâmetros da biblioteca HTTP para preservar o endereço completo.
 
-## Posso mudar o destino das notificações?
+## Posso alterar o destino das notificações?
 
-Sim. Envie o parâmetro `callback` com uma URL pública de sua organização, de preferência HTTPS. Uma nova chamada para a mesma conta, documento e dia pode atualizar o destino. Omitir o parâmetro mantém a configuração anterior. Uma mudança de destino não garante o reenvio de notificações anteriores.
+Sim. Ao repetir a chamada para a mesma conta, documento e dia, uma nova URL pode substituir a anterior. Omitir `callback` preserva o destino configurado. A troca não garante o reenvio de atualizações anteriores.
 
 ## Quantas notificações vou receber?
 
-Seu endpoint pode receber vários envios por POST com conteúdo JSON. Os envios acompanham o trabalho das fontes e podem ocorrer em paralelo. Não dependa da ordem de chegada nem de uma entrega única. Aceite duplicatas e preserve os dados mais completos. Se necessário, confira o diagnóstico antes de atualizar o estado final.
+A quantidade varia. Atualizações podem chegar em paralelo, repetidas ou fora de ordem. Guarde os dados recebidos e evite que uma resposta parcial apague campos já preenchidos. A última mensagem recebida pode não ser a mais completa.
 
 ## O que significa completed?
 
-O valor `false` indica processamento pendente. O valor `true` também pode aparecer quando alguma fonte falhou ou a coleta usou uma cópia anterior. Consulte os estados de cada fonte e os avisos de restrição. Um campo ausente ou zero isolado não comprova que não existem registros.
+`false` indica que ainda há processamento pendente. `true` indica que o processamento terminou. Verifique os avisos, a data dos dados e a disponibilidade de cada resultado. Uma falha na obtenção de protestos, por exemplo, não comprova que o documento esteja livre de ocorrências.
 
-## Repetir a chamada altera a consulta?
+## Posso repetir a chamada?
 
-A Consulta Simples aproveita a consulta da mesma conta, documento e dia. Uma nova chamada pode repetir a coleta de protestos quando houve falha ou uso de cópia anterior. Também pode contratar complementos. Para verificar apenas o andamento, use o diagnóstico.
+A mesma consulta pode reaproveitar dados da conta para aquele documento no mesmo dia. Uma nova requisição não garante dados mais recentes nem gratuidade. Prefira as notificações para acompanhar o progresso. Se precisar repetir, limite o número de tentativas e aumente o intervalo entre elas.
 
-## Onde encontro os processos?
+## O que fazer se a resposta não for JSON?
 
-Na Consulta Simples, percorra `data.processos[]`. O total encontrado aparece em `data.processosResumo.totalEncontrados`. A contagem de ocorrências consideradas nos indicadores, `data.processosResumo.ocorrenciasConsideradas`, exclui processos arquivados ou suspensos. Uma situação não confirmada permanece na contagem.
+Confira o status HTTP e o tipo de conteúdo. Quando a API devolver XML, a mensagem de erro pode estar em `header/exception`. Revise o formato do documento, a credencial e as permissões da conta antes de tentar novamente. Não compartilhe a URL completa nem o conteúdo de respostas com dados pessoais.
 
-Na consulta direta `JUSBR.DOCUMENTO`, percorra `content[]`. Se `paginacao.proximoCursor` estiver disponível, repita com o mesmo documento e o cursor recebido. O valor de `size` vai de 1 a 100 e o padrão é 100.
+## Como testar sem realizar uma consulta?
 
-## Como consultar a situação ou abrir uma peça?
-
-Use `JUSBR.SITUACAO` para ler a situação de um número CNJ. Para os detalhes, use `JUSBR.PROCESSO`. A resposta pode vir como um processo, uma lista ou uma coleção em `content`. Confira `tramitacaoAtual.documentos` quando presente. Em `JUSBR.BINARIO`, informe `processo` e o identificador da peça em `documento`. Verifique o tipo de conteúdo ao baixar o arquivo ou informe `base64=TRUE` para receber o arquivo codificado em JSON.
-
-## Minha aplicação deve interpretar o campo `push`?
-
-Não dependa dos identificadores internos desse campo. Para acompanhar a execução, use `completed`, `fontes` e `pendentes` no diagnóstico. Para confirmar o recebimento de notificações, registre o processamento no seu receptor sem armazenar o corpo em logs.
+Use a resposta fictícia do [guia](./README.md) para simular o processamento no seu ambiente. Teste uma resposta parcial, uma atualização mais completa e a chegada repetida da primeira mensagem. Confira se o receptor mantém os dados mais completos e evita duplicatas.
