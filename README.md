@@ -2,7 +2,13 @@
 
 Consulte um CPF ou CNPJ pelo seu servidor e receba os dados disponíveis em JSON. Para receber atualizações à medida que as fontes respondem, informe uma URL de notificação.
 
-[OpenAPI em JSON](https://docs.credithub.com.br/openapi.json) · [Especificação YAML](./swagger.yaml) · [Perguntas frequentes](./FAQ.md)
+[Guia online](https://docs.credithub.com.br/) · [Especificação YAML](./swagger.yaml) · [Perguntas frequentes](./FAQ.md)
+
+## Importar a Consulta Simples
+
+Para configurar seu cliente de API, importe [o JSON de docs](https://docs.credithub.com.br/openapi.json). O arquivo também está disponível em [irql](https://irql.credithub.com.br/openapi.json) e [www](https://www.credithub.com.br/openapi.json). O download dispensa chave de API e não executa uma consulta.
+
+Se sua integração precisa de uma versão fixa, consulte o [índice de versões e hashes SHA-256](https://docs.credithub.com.br/releases.json) e use o endereço da versão escolhida, como [2.0.0](https://docs.credithub.com.br/v/2.0.0/openapi.json).
 
 ## Fazer uma consulta
 

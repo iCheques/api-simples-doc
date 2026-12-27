@@ -27,7 +27,10 @@ class ConsultaSimples(unittest.TestCase):
     def test_public_documents(self):
         guides = {p.name for p in ROOT.iterdir() if p.suffix.lower() == ".md"}
         self.assertEqual(guides, {"README.md", "FAQ.md"})
-        self.assertIn("GET " + PATH, (ROOT / "README.md").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("GET " + PATH, readme)
+        for host in ("docs", "irql", "www"):
+            self.assertIn(f"(https://{host}.credithub.com.br/openapi.json)", readme)
         for name in guides | {"swagger.yaml"}:
             text = (ROOT / name).read_text(encoding="utf-8")
             self.check_public_text(text, name)
